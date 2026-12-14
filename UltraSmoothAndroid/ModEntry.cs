@@ -12,78 +12,102 @@ namespace UltraSmoothAndroid
         public override void Entry(IModHelper helper)
         {
             Monitor.Log(
-                "UltraSmooth Android diagnostic initialized.",
+                "UltraSmooth Android v0.1 Diagnostic initialized.",
+                LogLevel.Info
+            );
+
+            Assembly gameAssembly = typeof(Item).Assembly;
+
+            Monitor.Log(
+                $"Game assembly: {gameAssembly.FullName}",
                 LogLevel.Info
             );
 
             InspectItemMethods();
-            InspectContextTagManager();
+            InspectManagerTypes(gameAssembly);
+
+            Monitor.Log(
+                "Diagnostic inspection completed.",
+                LogLevel.Info
+            );
         }
 
         private void InspectItemMethods()
         {
-            Type itemType = typeof(Item);
-
             Monitor.Log(
-                "Inspecting Item context tag methods...",
+                "=== ITEM CONTEXT TAG METHODS ===",
                 LogLevel.Info
             );
 
-            foreach (MethodInfo method in itemType
-                .GetMethods(
-                    BindingFlags.Public |
-                    BindingFlags.NonPublic |
-                    BindingFlags.Instance |
-                    BindingFlags.Static
-                )
-                .Where(p =>
-                    p.Name.Contains(
-                        "HasContextTag",
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                ))
+            Type itemType = typeof(Item);
+
+            var methods = itemType.GetMethods(
+                BindingFlags.Public |
+                BindingFlags.NonPublic |
+                BindingFlags.Instance |
+                BindingFlags.Static
+            );
+
+            foreach (MethodInfo method in methods.Where(m =>
+                m.Name.Contains(
+                    "ContextTag",
+                    StringComparison.OrdinalIgnoreCase
+                )))
             {
                 LogMethod(method);
             }
         }
 
-        private void InspectContextTagManager()
+        private void InspectManagerTypes(Assembly assembly)
         {
-            Assembly gameAssembly = typeof(Item).Assembly;
-
-            Type managerType = gameAssembly.GetType(
-                "StardewValley.ItemContextTagManager"
-            );
-
-            if (managerType == null)
-            {
-                Monitor.Log(
-                    "ItemContextTagManager not found.",
-                    LogLevel.Warn
-                );
-                return;
-            }
-
             Monitor.Log(
-                "Inspecting ItemContextTagManager...",
+                "=== CONTEXT TAG MANAGER TYPES ===",
                 LogLevel.Info
             );
 
-            foreach (MethodInfo method in managerType
-                .GetMethods(
+            Type[] types;
+
+            try
+            {
+                types = assembly.GetTypes();
+            }
+            catch (ReflectionTypeLoadException ex)
+            {
+                types = ex.Types
+                    .OfType<Type>()
+                    .ToArray();
+            }
+
+            var managers = types.Where(t =>
+                t.Name.Contains(
+                    "ItemContextTagManager",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            );
+
+            foreach (Type manager in managers)
+            {
+                Monitor.Log(
+                    $"Manager found: {manager.FullName}",
+                    LogLevel.Info
+                );
+
+                var methods = manager.GetMethods(
                     BindingFlags.Public |
                     BindingFlags.NonPublic |
                     BindingFlags.Instance |
-                    BindingFlags.Static
-                )
-                .Where(p =>
-                    p.Name.Contains(
-                        "DoAllTagsMatch",
+                    BindingFlags.Static |
+                    BindingFlags.DeclaredOnly
+                );
+
+                foreach (MethodInfo method in methods.Where(m =>
+                    m.Name.Contains(
+                        "Tag",
                         StringComparison.OrdinalIgnoreCase
-                    )
-                ))
-            {
-                LogMethod(method);
+                    )))
+                {
+                    LogMethod(method);
+                }
             }
         }
 
@@ -108,6 +132,11 @@ namespace UltraSmoothAndroid
 
             Monitor.Log(
                 $"Parameters: ({parameters})",
+                LogLevel.Info
+            );
+
+            Monitor.Log(
+                $"Static: {method.IsStatic}",
                 LogLevel.Info
             );
         }
