@@ -70,5 +70,5 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: UltraSmoothAndroid-v0.1.0
+          name: UltraSmoothAndroid-v0.3.0
           path: output/UltraSmoothAndroid/
