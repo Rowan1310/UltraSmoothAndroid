@@ -1,143 +1,133 @@
-
 using System;
-using System.Linq;
-using System.Reflection;
+using System.Collections.Generic;
+using HarmonyLib;
 using StardewModdingAPI;
 using StardewValley;
 
-namespace UltraSmoothAndroid
+namespace UltraSmoothAndroid;
+
+public class ModEntry : Mod
 {
-    public sealed class ModEntry : Mod
+    private Harmony? HarmonyInstance;
+
+    private ModConfig Config = new();
+
+    public override void Entry(IModHelper helper)
     {
-        public override void Entry(IModHelper helper)
+        Config = helper.ReadConfig<ModConfig>();
+
+        ContextTagCacheEngine.Configure(
+            Config.EnableContextTagCache,
+            Config.MaxCacheEntries
+        );
+
+        InstallContextTagCachePatch();
+
+        helper.Events.GameLoop.SaveLoaded += (_, _) =>
         {
-            Monitor.Log(
-                "UltraSmooth Android v0.1 Diagnostic initialized.",
-                LogLevel.Info
-            );
-
-            Assembly gameAssembly = typeof(Item).Assembly;
+            ContextTagCacheEngine.Clear();
 
             Monitor.Log(
-                $"Game assembly: {gameAssembly.FullName}",
-                LogLevel.Info
+                "Context tag cache cleared after save loaded.",
+                LogLevel.Trace
             );
+        };
 
-            InspectItemMethods();
-            InspectManagerTypes(gameAssembly);
-
-            Monitor.Log(
-                "Diagnostic inspection completed.",
-                LogLevel.Info
-            );
-        }
-
-        private void InspectItemMethods()
+        helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
         {
-            Monitor.Log(
-                "=== ITEM CONTEXT TAG METHODS ===",
-                LogLevel.Info
-            );
+            ContextTagCacheEngine.Clear();
+        };
 
-            Type itemType = typeof(Item);
-
-            var methods = itemType.GetMethods(
-                BindingFlags.Public |
-                BindingFlags.NonPublic |
-                BindingFlags.Instance |
-                BindingFlags.Static
-            );
-
-            foreach (MethodInfo method in methods.Where(m =>
-                m.Name.Contains(
-                    "ContextTag",
-                    StringComparison.OrdinalIgnoreCase
-                )))
-            {
-                LogMethod(method);
-            }
-        }
-
-        private void InspectManagerTypes(Assembly assembly)
+        helper.Events.GameLoop.DayEnding += (_, _) =>
         {
+            var stats = ContextTagCacheEngine.GetStatistics();
+
             Monitor.Log(
-                "=== CONTEXT TAG MANAGER TYPES ===",
+                $"ContextTagCache statistics: " +
+                $"Hits={stats.Hits}, " +
+                $"Misses={stats.Misses}, " +
+                $"Entries={stats.Entries}",
                 LogLevel.Info
             );
 
-            Type[] types;
+            ContextTagCacheEngine.Clear();
+        };
 
-            try
-            {
-                types = assembly.GetTypes();
-            }
-            catch (ReflectionTypeLoadException ex)
-            {
-                types = ex.Types
-                    .OfType<Type>()
-                    .ToArray();
-            }
+        Monitor.Log(
+            $"UltraSmooth Android initialized. " +
+            $"ContextTagCache: " +
+            $"{(Config.EnableContextTagCache ? "Enabled" : "Disabled")}. " +
+            $"Maximum entries: {Config.MaxCacheEntries}.",
+            LogLevel.Info
+        );
+    }
 
-            var managers = types.Where(t =>
-                t.Name.Contains(
-                    "ItemContextTagManager",
-                    StringComparison.OrdinalIgnoreCase
-                )
+    private void InstallContextTagCachePatch()
+    {
+        try
+        {
+            Type? managerType = typeof(Item).Assembly.GetType(
+                "StardewValley.ItemContextTagManager"
             );
 
-            foreach (Type manager in managers)
+            if (managerType == null)
             {
                 Monitor.Log(
-                    $"Manager found: {manager.FullName}",
-                    LogLevel.Info
+                    "ItemContextTagManager was not found. " +
+                    "ContextTagCache will not be installed.",
+                    LogLevel.Warn
                 );
 
-                var methods = manager.GetMethods(
-                    BindingFlags.Public |
-                    BindingFlags.NonPublic |
-                    BindingFlags.Instance |
-                    BindingFlags.Static |
-                    BindingFlags.DeclaredOnly
-                );
-
-                foreach (MethodInfo method in methods.Where(m =>
-                    m.Name.Contains(
-                        "Tag",
-                        StringComparison.OrdinalIgnoreCase
-                    )))
-                {
-                    LogMethod(method);
-                }
+                return;
             }
-        }
 
-        private void LogMethod(MethodInfo method)
-        {
-            string parameters = string.Join(
-                ", ",
-                method.GetParameters().Select(p =>
-                    $"{p.ParameterType.FullName} {p.Name}"
+            var targetMethod = AccessTools.Method(
+                managerType,
+                "DoAllTagsMatch",
+                new Type[]
+                {
+                    typeof(IList<string>),
+                    typeof(HashSet<string>)
+                }
+            );
+
+            if (targetMethod == null)
+            {
+                Monitor.Log(
+                    "DoAllTagsMatch method was not found. " +
+                    "ContextTagCache will not be installed.",
+                    LogLevel.Warn
+                );
+
+                return;
+            }
+
+            HarmonyInstance = new Harmony(
+                ModManifest.UniqueID
+            );
+
+            HarmonyInstance.Patch(
+                targetMethod,
+                prefix: new HarmonyMethod(
+                    typeof(ContextTagCacheEngine),
+                    nameof(ContextTagCacheEngine.Prefix)
+                ),
+                postfix: new HarmonyMethod(
+                    typeof(ContextTagCacheEngine),
+                    nameof(ContextTagCacheEngine.Postfix)
                 )
             );
 
             Monitor.Log(
-                $"Method: {method.DeclaringType?.FullName}.{method.Name}",
+                "ContextTagCache patch installed successfully.",
                 LogLevel.Info
             );
-
+        }
+        catch (Exception ex)
+        {
             Monitor.Log(
-                $"Return: {method.ReturnType.FullName}",
-                LogLevel.Info
-            );
-
-            Monitor.Log(
-                $"Parameters: ({parameters})",
-                LogLevel.Info
-            );
-
-            Monitor.Log(
-                $"Static: {method.IsStatic}",
-                LogLevel.Info
+                $"Failed to install ContextTagCache: {ex}",
+                LogLevel.Error
             );
         }
     }
