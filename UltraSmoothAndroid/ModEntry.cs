@@ -22,10 +22,14 @@ public class ModEntry : Mod
             Config.MaxCacheEntries
         );
 
+        HarmonyInstance = new Harmony(ModManifest.UniqueID);
+
         InstallContextTagCachePatch();
 
-        // Inspect actual Android game runtime.
-        MachineRuntimeInspector.LogRuntimeInfo(Monitor);
+        MachineUpdateProfiler.Install(
+            HarmonyInstance,
+            Monitor
+        );
 
         helper.Events.GameLoop.SaveLoaded += (_, _) =>
         {
@@ -47,19 +51,21 @@ public class ModEntry : Mod
             var stats = ContextTagCacheEngine.GetStatistics();
 
             Monitor.Log(
-                $"ContextTagCache statistics: " +
+                "ContextTagCache statistics: " +
                 $"Hits={stats.Hits}, " +
                 $"Misses={stats.Misses}, " +
                 $"Entries={stats.Entries}",
                 LogLevel.Info
             );
 
+            MachineUpdateProfiler.LogAndReset(Monitor);
+
             ContextTagCacheEngine.Clear();
         };
 
         Monitor.Log(
             "UltraSmooth Android initialized. " +
-            "Machine runtime inspection enabled.",
+            "ContextTagCache and MachineUpdateProfiler enabled.",
             LogLevel.Info
         );
     }
@@ -100,11 +106,7 @@ public class ModEntry : Mod
                 return;
             }
 
-            HarmonyInstance = new Harmony(
-                ModManifest.UniqueID
-            );
-
-            HarmonyInstance.Patch(
+            HarmonyInstance!.Patch(
                 targetMethod,
                 prefix: new HarmonyMethod(
                     typeof(ContextTagCacheEngine),
