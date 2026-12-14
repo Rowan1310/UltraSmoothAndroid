@@ -1,0 +1,69 @@
+
+name: Build UltraSmooth Android
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Locate project
+        id: project
+        shell: bash
+        run: |
+          PROJECT=$(find . -name "*.csproj" | head -n 1)
+          if [ -z "$PROJECT" ]; then
+            echo "No project file found!"
+            exit 1
+          fi
+          echo "path=$PROJECT" >> $GITHUB_OUTPUT
+          echo "Project: $PROJECT"
+
+      - name: Restore dependencies
+        run: dotnet restore "${{ steps.project.outputs.path }}"
+
+      - name: Build project
+        run: |
+          dotnet build "${{ steps.project.outputs.path }}" \
+            --configuration Release \
+            --no-restore
+
+      - name: Prepare mod package
+        shell: bash
+        run: |
+          mkdir -p output/UltraSmoothAndroid
+
+          DLL=$(find . -path "*/bin/Release/net9.0/*.dll" \
+            -name "UltraSmoothAndroid.dll" | head -n 1)
+
+          if [ -z "$DLL" ]; then
+            echo "UltraSmoothAndroid.dll not found!"
+            exit 1
+          fi
+
+          cp "$DLL" output/UltraSmoothAndroid/
+          cp manifest.json output/UltraSmoothAndroid/
+
+          if [ -d config ]; then
+            cp -r config output/UltraSmoothAndroid/
+          fi
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: UltraSmoothAndroid
+          path: output/UltraSmoothAndroid/
