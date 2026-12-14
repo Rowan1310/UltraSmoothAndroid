@@ -1,3 +1,4 @@
+
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
@@ -22,6 +23,9 @@ public class ModEntry : Mod
         );
 
         InstallContextTagCachePatch();
+
+        // Inspect actual Android game runtime.
+        MachineRuntimeInspector.LogRuntimeInfo(Monitor);
 
         helper.Events.GameLoop.SaveLoaded += (_, _) =>
         {
@@ -54,10 +58,8 @@ public class ModEntry : Mod
         };
 
         Monitor.Log(
-            $"UltraSmooth Android initialized. " +
-            $"ContextTagCache: " +
-            $"{(Config.EnableContextTagCache ? "Enabled" : "Disabled")}. " +
-            $"Maximum entries: {Config.MaxCacheEntries}.",
+            "UltraSmooth Android initialized. " +
+            "Machine runtime inspection enabled.",
             LogLevel.Info
         );
     }
@@ -73,11 +75,9 @@ public class ModEntry : Mod
             if (managerType == null)
             {
                 Monitor.Log(
-                    "ItemContextTagManager was not found. " +
-                    "ContextTagCache will not be installed.",
+                    "ItemContextTagManager was not found.",
                     LogLevel.Warn
                 );
-
                 return;
             }
 
@@ -94,11 +94,9 @@ public class ModEntry : Mod
             if (targetMethod == null)
             {
                 Monitor.Log(
-                    "DoAllTagsMatch method was not found. " +
-                    "ContextTagCache will not be installed.",
+                    "DoAllTagsMatch method was not found.",
                     LogLevel.Warn
                 );
-
                 return;
             }
 
