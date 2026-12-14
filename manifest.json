@@ -1,0 +1,10 @@
+
+{
+  "Name": "UltraSmooth Android",
+  "Author": "Rowan1310",
+  "Version": "0.1.0",
+  "Description": "Android-native performance optimization for Stardew Valley.",
+  "UniqueID": "Rowan1310.UltraSmoothAndroid",
+  "EntryDll": "UltraSmoothAndroid.dll",
+  "MinimumApiVersion": "4.0.0"
+}
