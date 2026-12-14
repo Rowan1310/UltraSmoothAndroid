@@ -4,8 +4,10 @@ name: Build UltraSmooth Android
 on:
   push:
     branches: [ main ]
+
   pull_request:
     branches: [ main ]
+
   workflow_dispatch:
 
 jobs:
@@ -25,16 +27,20 @@ jobs:
         id: project
         shell: bash
         run: |
-          PROJECT=$(find . -name "*.csproj" | head -n 1)
+          PROJECT=$(find . -type f -iname "*.csproj" | head -n 1)
+
           if [ -z "$PROJECT" ]; then
-            echo "No project file found!"
+            echo "ERROR: No project file found!"
+            find . -maxdepth 3 -type f
             exit 1
           fi
-          echo "path=$PROJECT" >> $GITHUB_OUTPUT
-          echo "Project: $PROJECT"
+
+          echo "path=$PROJECT" >> "$GITHUB_OUTPUT"
+          echo "Found project: $PROJECT"
 
       - name: Restore dependencies
-        run: dotnet restore "${{ steps.project.outputs.path }}"
+        run: |
+          dotnet restore "${{ steps.project.outputs.path }}"
 
       - name: Build project
         run: |
@@ -47,23 +53,22 @@ jobs:
         run: |
           mkdir -p output/UltraSmoothAndroid
 
-          DLL=$(find . -path "*/bin/Release/net9.0/*.dll" \
-            -name "UltraSmoothAndroid.dll" | head -n 1)
+          DLL=$(find . -type f \
+            -path "*/bin/Release/net9.0/UltraSmoothAndroid.dll" \
+            | head -n 1)
 
           if [ -z "$DLL" ]; then
-            echo "UltraSmoothAndroid.dll not found!"
+            echo "ERROR: UltraSmoothAndroid.dll not found!"
             exit 1
           fi
 
           cp "$DLL" output/UltraSmoothAndroid/
           cp manifest.json output/UltraSmoothAndroid/
 
-          if [ -d config ]; then
-            cp -r config output/UltraSmoothAndroid/
-          fi
+          echo "Package prepared successfully."
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: UltraSmoothAndroid
+          name: UltraSmoothAndroid-v0.1.0
           path: output/UltraSmoothAndroid/
