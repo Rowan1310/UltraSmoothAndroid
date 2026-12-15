@@ -10,7 +10,6 @@ namespace UltraSmoothAndroid;
 public class ModEntry : Mod
 {
     private Harmony? HarmonyInstance;
-
     private ModConfig Config = new();
 
     public override void Entry(IModHelper helper)
@@ -26,17 +25,12 @@ public class ModEntry : Mod
 
         InstallContextTagCachePatch();
 
-        MachineUpdateProfiler.Install(
-            HarmonyInstance,
-            Monitor
-        );
-
         helper.Events.GameLoop.SaveLoaded += (_, _) =>
         {
             ContextTagCacheEngine.Clear();
 
             Monitor.Log(
-                "Context tag cache cleared after save loaded.",
+                "ContextTagCache cleared after save loaded.",
                 LogLevel.Trace
             );
         };
@@ -58,14 +52,13 @@ public class ModEntry : Mod
                 LogLevel.Info
             );
 
-            MachineUpdateProfiler.LogAndReset(Monitor);
-
             ContextTagCacheEngine.Clear();
         };
 
         Monitor.Log(
             "UltraSmooth Android initialized. " +
-            "ContextTagCache and MachineUpdateProfiler enabled.",
+            "Optimized ContextTagCache enabled: " +
+            $"{Config.EnableContextTagCache}.",
             LogLevel.Info
         );
     }
@@ -119,7 +112,7 @@ public class ModEntry : Mod
             );
 
             Monitor.Log(
-                "ContextTagCache patch installed successfully.",
+                "Optimized ContextTagCache patch installed.",
                 LogLevel.Info
             );
         }
