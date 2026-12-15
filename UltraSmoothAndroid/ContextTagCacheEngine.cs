@@ -71,6 +71,9 @@ internal static class ContextTagCacheEngine
         public required HashSet<string> ActualTags { get; init; }
     }
 
+    private const int MinimumRequiredTagsForCache = 4;
+    private const int MaximumActualTagsForCache = 64;
+
     private static readonly object CacheLock = new();
 
     private static readonly Dictionary<CacheKey, List<CacheEntry>> Cache = new();
@@ -83,6 +86,7 @@ internal static class ContextTagCacheEngine
 
     private static long Hits;
     private static long Misses;
+    private static long Bypasses;
 
     public static void Configure(bool enabled, int maxEntries)
     {
@@ -91,7 +95,6 @@ internal static class ContextTagCacheEngine
         Clear();
     }
 
-    // Harmony Prefix
     internal static bool Prefix(
         IList<string> requiredTags,
         HashSet<string> actualTags,
@@ -102,6 +105,18 @@ internal static class ContextTagCacheEngine
 
         if (!Enabled || requiredTags == null || actualTags == null)
             return true;
+
+        int requiredCount = requiredTags.Count;
+        int actualCount = actualTags.Count;
+
+        // Permintaan sederhana lebih murah dikerjakan langsung oleh Stardew.
+        // Hindari biaya hashing dan validasi cache untuk kasus ini.
+        if (requiredCount < MinimumRequiredTagsForCache
+            || actualCount > MaximumActualTagsForCache)
+        {
+            Interlocked.Increment(ref Bypasses);
+            return true;
+        }
 
         CacheKey key = CreateKey(requiredTags, actualTags);
 
@@ -116,7 +131,6 @@ internal static class ContextTagCacheEngine
 
                     Interlocked.Increment(ref Hits);
                     __result = entry.Result;
-
                     return false;
                 }
             }
@@ -124,7 +138,6 @@ internal static class ContextTagCacheEngine
 
         Interlocked.Increment(ref Misses);
 
-        // Snapshot hanya dibuat ketika cache miss.
         __state = new CacheState
         {
             Key = key,
@@ -135,7 +148,6 @@ internal static class ContextTagCacheEngine
         return true;
     }
 
-    // Harmony Postfix
     internal static void Postfix(
         bool __result,
         CacheState? __state)
@@ -158,7 +170,6 @@ internal static class ContextTagCacheEngine
                 Cache[__state.Key] = entries;
             }
 
-            // Hindari memasukkan snapshot duplikat.
             foreach (CacheEntry existing in entries)
             {
                 if (SnapshotsEqual(existing, entry))
@@ -169,7 +180,6 @@ internal static class ContextTagCacheEngine
             CacheOrder.Enqueue((__state.Key, entry));
             EntryCount++;
 
-            // Batasi ukuran cache.
             while (EntryCount > MaxEntries && CacheOrder.Count > 0)
             {
                 var oldest = CacheOrder.Dequeue();
@@ -212,13 +222,10 @@ internal static class ContextTagCacheEngine
 
             foreach (string tag in actualTags)
             {
-                int value = tag == null
-                    ? 0
-                    : StringComparer.Ordinal.GetHashCode(tag);
+                int value = StringComparer.Ordinal.GetHashCode(tag);
 
                 actualSum += value;
 
-                // Campuran kedua untuk mengurangi tabrakan hash.
                 int mixed = (value << 13) | (int)((uint)value >> 19);
                 actualXor ^= mixed;
             }
@@ -304,6 +311,7 @@ internal static class ContextTagCacheEngine
 
         Interlocked.Exchange(ref Hits, 0);
         Interlocked.Exchange(ref Misses, 0);
+        Interlocked.Exchange(ref Bypasses, 0);
     }
 
     public static (long Hits, long Misses, int Entries) GetStatistics()
