@@ -1,23 +1,85 @@
+
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Threading;
 
 namespace UltraSmoothAndroid;
 
 internal static class ContextTagCacheEngine
 {
+    private readonly struct CacheKey : IEquatable<CacheKey>
+    {
+        public readonly int RequiredCount;
+        public readonly int ActualCount;
+        public readonly int RequiredHash;
+        public readonly int ActualSum;
+        public readonly int ActualXor;
+
+        public CacheKey(
+            int requiredCount,
+            int actualCount,
+            int requiredHash,
+            int actualSum,
+            int actualXor)
+        {
+            RequiredCount = requiredCount;
+            ActualCount = actualCount;
+            RequiredHash = requiredHash;
+            ActualSum = actualSum;
+            ActualXor = actualXor;
+        }
+
+        public bool Equals(CacheKey other)
+        {
+            return RequiredCount == other.RequiredCount
+                && ActualCount == other.ActualCount
+                && RequiredHash == other.RequiredHash
+                && ActualSum == other.ActualSum
+                && ActualXor == other.ActualXor;
+        }
+
+        public override bool Equals(object? obj)
+        {
+            return obj is CacheKey other && Equals(other);
+        }
+
+        public override int GetHashCode()
+        {
+            unchecked
+            {
+                int hash = RequiredHash;
+                hash = (hash * 397) ^ RequiredCount;
+                hash = (hash * 397) ^ ActualCount;
+                hash = (hash * 397) ^ ActualSum;
+                hash = (hash * 397) ^ ActualXor;
+                return hash;
+            }
+        }
+    }
+
+    private sealed class CacheEntry
+    {
+        public required string?[] RequiredTags { get; init; }
+        public required HashSet<string> ActualTags { get; init; }
+        public required bool Result { get; init; }
+    }
+
+    private sealed class CacheState
+    {
+        public required CacheKey Key { get; init; }
+        public required string?[] RequiredTags { get; init; }
+        public required HashSet<string> ActualTags { get; init; }
+    }
+
     private static readonly object CacheLock = new();
 
-    private static readonly Dictionary<string, bool> Cache =
-        new(StringComparer.Ordinal);
+    private static readonly Dictionary<CacheKey, List<CacheEntry>> Cache = new();
 
-    private static readonly Queue<string> CacheOrder = new();
+    private static readonly Queue<(CacheKey Key, CacheEntry Entry)> CacheOrder = new();
 
     private static bool Enabled;
-
     private static int MaxEntries = 4096;
+    private static int EntryCount;
 
     private static long Hits;
     private static long Misses;
@@ -26,7 +88,6 @@ internal static class ContextTagCacheEngine
     {
         Enabled = enabled;
         MaxEntries = Math.Clamp(maxEntries, 128, 32768);
-
         Clear();
     }
 
@@ -34,125 +95,197 @@ internal static class ContextTagCacheEngine
         IList<string> requiredTags,
         HashSet<string> actualTags,
         ref bool __result,
-        out string? __state)
+        out CacheState? __state)
     {
         __state = null;
 
-        if (!Enabled)
+        if (!Enabled || requiredTags == null || actualTags == null)
             return true;
 
-        if (requiredTags == null || actualTags == null)
-            return true;
-
-        string key;
-
-        try
-        {
-            key = BuildKey(requiredTags, actualTags);
-        }
-        catch
-        {
-            return true;
-        }
+        CacheKey key = CreateKey(requiredTags, actualTags);
 
         lock (CacheLock)
         {
-            if (Cache.TryGetValue(key, out bool cachedResult))
+            if (Cache.TryGetValue(key, out List<CacheEntry>? entries))
             {
-                Interlocked.Increment(ref Hits);
+                foreach (CacheEntry entry in entries)
+                {
+                    if (!Matches(entry, requiredTags, actualTags))
+                        continue;
 
-                __result = cachedResult;
-
-                return false;
+                    Interlocked.Increment(ref Hits);
+                    __result = entry.Result;
+                    return false;
+                }
             }
         }
 
         Interlocked.Increment(ref Misses);
 
-        __state = key;
+        // Snapshot hanya dibuat ketika cache miss.
+        __state = new CacheState
+        {
+            Key = key,
+            RequiredTags = CopyRequiredTags(requiredTags),
+            ActualTags = CopyActualTags(actualTags)
+        };
 
         return true;
     }
 
     public static void Postfix(
         bool __result,
-        string? __state)
+        CacheState? __state)
     {
-        if (!Enabled || string.IsNullOrEmpty(__state))
+        if (!Enabled || __state == null)
             return;
 
-        Store(__state, __result);
+        var entry = new CacheEntry
+        {
+            RequiredTags = __state.RequiredTags,
+            ActualTags = __state.ActualTags,
+            Result = __result
+        };
+
+        lock (CacheLock)
+        {
+            if (!Cache.TryGetValue(__state.Key, out List<CacheEntry>? entries))
+            {
+                entries = new List<CacheEntry>();
+                Cache[__state.Key] = entries;
+            }
+
+            // Hindari memasukkan snapshot duplikat.
+            foreach (CacheEntry existing in entries)
+            {
+                if (SnapshotsEqual(existing, entry))
+                    return;
+            }
+
+            entries.Add(entry);
+            CacheOrder.Enqueue((__state.Key, entry));
+            EntryCount++;
+
+            while (EntryCount > MaxEntries && CacheOrder.Count > 0)
+            {
+                var oldest = CacheOrder.Dequeue();
+
+                if (!Cache.TryGetValue(oldest.Key, out List<CacheEntry>? bucket))
+                    continue;
+
+                if (!bucket.Remove(oldest.Entry))
+                    continue;
+
+                EntryCount--;
+
+                if (bucket.Count == 0)
+                    Cache.Remove(oldest.Key);
+            }
+        }
     }
 
-    private static string BuildKey(
+    private static CacheKey CreateKey(
         IList<string> requiredTags,
         HashSet<string> actualTags)
     {
-        var builder = new StringBuilder();
-
-        builder.Append("R:");
-        builder.Append(requiredTags.Count);
-        builder.Append(':');
-
-        // Urutan requiredTags dipertahankan.
-        foreach (string? tag in requiredTags)
+        unchecked
         {
-            AppendValue(builder, tag);
-        }
+            int requiredHash = 17;
 
-        builder.Append("|A:");
-        builder.Append(actualTags.Count);
-        builder.Append(':');
-
-        // HashSet tidak memiliki urutan tetap.
-        // Urutkan agar isi yang sama menghasilkan kunci sama.
-        foreach (string? tag in actualTags.OrderBy(
-            value => value,
-            StringComparer.Ordinal))
-        {
-            AppendValue(builder, tag);
-        }
-
-        return builder.ToString();
-    }
-
-    private static void AppendValue(
-        StringBuilder builder,
-        string? value)
-    {
-        if (value == null)
-        {
-            builder.Append("-1:");
-            return;
-        }
-
-        builder.Append(value.Length);
-        builder.Append(':');
-        builder.Append(value);
-        builder.Append(';');
-    }
-
-    private static void Store(
-        string key,
-        bool result)
-    {
-        lock (CacheLock)
-        {
-            if (Cache.ContainsKey(key))
-                return;
-
-            while (Cache.Count >= MaxEntries &&
-                   CacheOrder.Count > 0)
+            for (int i = 0; i < requiredTags.Count; i++)
             {
-                string oldest = CacheOrder.Dequeue();
+                string? tag = requiredTags[i];
+                int tagHash = tag == null
+                    ? 0
+                    : StringComparer.Ordinal.GetHashCode(tag);
 
-                Cache.Remove(oldest);
+                requiredHash = (requiredHash * 31) + tagHash;
             }
 
-            Cache[key] = result;
+            int actualSum = 0;
+            int actualXor = 0;
 
-            CacheOrder.Enqueue(key);
+            foreach (string tag in actualTags)
+            {
+                int value = tag == null
+                    ? 0
+                    : StringComparer.Ordinal.GetHashCode(tag);
+
+                actualSum += value;
+
+                // Campuran kedua agar hash set lebih tahan tabrakan.
+                int mixed = (value << 13) | (int)((uint)value >> 19);
+                actualXor ^= mixed;
+            }
+
+            return new CacheKey(
+                requiredTags.Count,
+                actualTags.Count,
+                requiredHash,
+                actualSum,
+                actualXor
+            );
         }
+    }
+
+    private static string?[] CopyRequiredTags(IList<string> source)
+    {
+        var copy = new string?[source.Count];
+
+        for (int i = 0; i < source.Count; i++)
+            copy[i] = source[i];
+
+        return copy;
+    }
+
+    private static HashSet<string> CopyActualTags(HashSet<string> source)
+    {
+        return new HashSet<string>(source, StringComparer.Ordinal);
+    }
+
+    private static bool Matches(
+        CacheEntry entry,
+        IList<string> requiredTags,
+        HashSet<string> actualTags)
+    {
+        if (entry.RequiredTags.Length != requiredTags.Count
+            || entry.ActualTags.Count != actualTags.Count)
+            return false;
+
+        for (int i = 0; i < requiredTags.Count; i++)
+        {
+            if (!StringComparer.Ordinal.Equals(
+                entry.RequiredTags[i],
+                requiredTags[i]))
+                return false;
+        }
+
+        foreach (string tag in actualTags)
+        {
+            if (!entry.ActualTags.Contains(tag))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool SnapshotsEqual(
+        CacheEntry first,
+        CacheEntry second)
+    {
+        if (first.RequiredTags.Length != second.RequiredTags.Length
+            || first.ActualTags.Count != second.ActualTags.Count)
+            return false;
+
+        for (int i = 0; i < first.RequiredTags.Length; i++)
+        {
+            if (!StringComparer.Ordinal.Equals(
+                first.RequiredTags[i],
+                second.RequiredTags[i]))
+                return false;
+        }
+
+        return first.ActualTags.SetEquals(second.ActualTags);
     }
 
     public static void Clear()
@@ -161,21 +294,19 @@ internal static class ContextTagCacheEngine
         {
             Cache.Clear();
             CacheOrder.Clear();
+            EntryCount = 0;
         }
+
+        Interlocked.Exchange(ref Hits, 0);
+        Interlocked.Exchange(ref Misses, 0);
     }
 
-    public static (
-        long Hits,
-        long Misses,
-        int Entries
-    ) GetStatistics()
+    public static (long Hits, long Misses, int Entries) GetStatistics()
     {
         int entries;
 
         lock (CacheLock)
-        {
-            entries = Cache.Count;
-        }
+            entries = EntryCount;
 
         return (
             Interlocked.Read(ref Hits),
