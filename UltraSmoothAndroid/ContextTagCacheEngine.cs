@@ -1,3 +1,4 @@
+
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -6,7 +7,7 @@ namespace UltraSmoothAndroid;
 
 internal static class ContextTagCacheEngine
 {
-    private readonly struct CacheKey : IEquatable<CacheKey>
+    internal readonly struct CacheKey : IEquatable<CacheKey>
     {
         public readonly int RequiredCount;
         public readonly int ActualCount;
@@ -63,7 +64,7 @@ internal static class ContextTagCacheEngine
         public required bool Result { get; init; }
     }
 
-    private sealed class CacheState
+    internal sealed class CacheState
     {
         public required CacheKey Key { get; init; }
         public required string?[] RequiredTags { get; init; }
@@ -91,7 +92,7 @@ internal static class ContextTagCacheEngine
     }
 
     // Harmony Prefix
-    private static bool Prefix(
+    internal static bool Prefix(
         IList<string> requiredTags,
         HashSet<string> actualTags,
         ref bool __result,
@@ -135,7 +136,7 @@ internal static class ContextTagCacheEngine
     }
 
     // Harmony Postfix
-    private static void Postfix(
+    internal static void Postfix(
         bool __result,
         CacheState? __state)
     {
