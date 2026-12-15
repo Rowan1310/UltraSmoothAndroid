@@ -1,3 +1,4 @@
+
 namespace UltraSmoothAndroid;
 
 internal class ModConfig
