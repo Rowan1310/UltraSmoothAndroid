@@ -2,8 +2,8 @@
 {
   "Name": "UltraSmooth Android",
   "Author": "Rowan1310",
-  "Version": "0.3.0",
-  "Description": "Android-native performance optimization for Stardew Valley. Includes ContextTagCache and experimental machine update profiling.",
+  "Version": "0.4.0",
+  "Description": "Android-native performance optimization for Stardew Valley. Includes optimized ContextTagCache.",
   "UniqueID": "Rowan1310.UltraSmoothAndroid",
   "EntryDll": "UltraSmoothAndroid.dll",
   "MinimumApiVersion": "4.0.0"
