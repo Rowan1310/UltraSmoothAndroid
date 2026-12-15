@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -91,7 +90,8 @@ internal static class ContextTagCacheEngine
         Clear();
     }
 
-    public static bool Prefix(
+    // Harmony Prefix
+    private static bool Prefix(
         IList<string> requiredTags,
         HashSet<string> actualTags,
         ref bool __result,
@@ -115,6 +115,7 @@ internal static class ContextTagCacheEngine
 
                     Interlocked.Increment(ref Hits);
                     __result = entry.Result;
+
                     return false;
                 }
             }
@@ -133,7 +134,8 @@ internal static class ContextTagCacheEngine
         return true;
     }
 
-    public static void Postfix(
+    // Harmony Postfix
+    private static void Postfix(
         bool __result,
         CacheState? __state)
     {
@@ -166,6 +168,7 @@ internal static class ContextTagCacheEngine
             CacheOrder.Enqueue((__state.Key, entry));
             EntryCount++;
 
+            // Batasi ukuran cache.
             while (EntryCount > MaxEntries && CacheOrder.Count > 0)
             {
                 var oldest = CacheOrder.Dequeue();
@@ -195,6 +198,7 @@ internal static class ContextTagCacheEngine
             for (int i = 0; i < requiredTags.Count; i++)
             {
                 string? tag = requiredTags[i];
+
                 int tagHash = tag == null
                     ? 0
                     : StringComparer.Ordinal.GetHashCode(tag);
@@ -213,7 +217,7 @@ internal static class ContextTagCacheEngine
 
                 actualSum += value;
 
-                // Campuran kedua agar hash set lebih tahan tabrakan.
+                // Campuran kedua untuk mengurangi tabrakan hash.
                 int mixed = (value << 13) | (int)((uint)value >> 19);
                 actualXor ^= mixed;
             }
