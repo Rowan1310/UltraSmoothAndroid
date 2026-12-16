@@ -25,6 +25,9 @@ public class ModEntry : Mod
 
         InstallContextTagCachePatch();
 
+        // Inspect machine-related game methods and fields.
+        MachineRuntimeInspector.LogRuntimeInfo(Monitor);
+
         helper.Events.GameLoop.SaveLoaded += (_, _) =>
         {
             ContextTagCacheEngine.Clear();
