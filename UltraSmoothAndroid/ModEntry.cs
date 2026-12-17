@@ -16,7 +16,6 @@ public class ModEntry : Mod
     {
         Config = helper.ReadConfig<ModConfig>();
 
-        // Configure ContextTagCache.
         ContextTagCacheEngine.Configure(
             Config.EnableContextTagCache,
             Config.MaxCacheEntries
@@ -24,30 +23,25 @@ public class ModEntry : Mod
 
         HarmonyInstance = new Harmony(ModManifest.UniqueID);
 
-        // Install cache patches.
         InstallContextTagCachePatch();
         InstallMachineDataCachePatch();
+        InstallMachineTimePassCachePatch();
 
-        // Clear caches after loading a save.
         helper.Events.GameLoop.SaveLoaded += (_, _) =>
         {
-            ContextTagCacheEngine.Clear();
-            MachineDataCacheEngine.Clear();
+            ClearAllCaches();
 
             Monitor.Log(
-                "ContextTagCache and MachineDataCache cleared after save loaded.",
+                "UltraSmooth caches cleared after save loaded.",
                 LogLevel.Trace
             );
         };
 
-        // Clear caches when returning to title.
         helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
         {
-            ContextTagCacheEngine.Clear();
-            MachineDataCacheEngine.Clear();
+            ClearAllCaches();
         };
 
-        // Log ContextTagCache statistics at the end of each day.
         helper.Events.GameLoop.DayEnding += (_, _) =>
         {
             var stats = ContextTagCacheEngine.GetStatistics();
@@ -63,7 +57,6 @@ public class ModEntry : Mod
             ContextTagCacheEngine.Clear();
         };
 
-        // Clear MachineDataCache when machine data is invalidated.
         helper.Events.Content.AssetsInvalidated += (_, e) =>
         {
             foreach (var name in e.NamesWithoutLocale)
@@ -71,9 +64,10 @@ public class ModEntry : Mod
                 if (name.IsEquivalentTo("Data/Machines"))
                 {
                     MachineDataCacheEngine.Clear();
+                    MachineTimePassCacheEngine.Clear();
 
                     Monitor.Log(
-                        "MachineDataCache cleared after Data/Machines invalidation.",
+                        "Machine caches cleared after Data/Machines invalidation.",
                         LogLevel.Trace
                     );
 
@@ -85,9 +79,17 @@ public class ModEntry : Mod
         Monitor.Log(
             "UltraSmooth Android initialized. " +
             $"ContextTagCache: {Config.EnableContextTagCache}. " +
-            "MachineDataCache: enabled.",
+            "MachineDataCache: enabled. " +
+            "MachineTimePassCache: enabled.",
             LogLevel.Info
         );
+    }
+
+    private static void ClearAllCaches()
+    {
+        ContextTagCacheEngine.Clear();
+        MachineDataCacheEngine.Clear();
+        MachineTimePassCacheEngine.Clear();
     }
 
     private void InstallContextTagCachePatch()
@@ -139,7 +141,7 @@ public class ModEntry : Mod
             );
 
             Monitor.Log(
-                "Optimized ContextTagCache patch installed.",
+                "ContextTagCache patch installed.",
                 LogLevel.Info
             );
         }
@@ -191,6 +193,50 @@ public class ModEntry : Mod
         {
             Monitor.Log(
                 $"Failed to install MachineDataCache: {ex}",
+                LogLevel.Error
+            );
+        }
+    }
+
+    private void InstallMachineTimePassCachePatch()
+    {
+        try
+        {
+            var targetMethod = AccessTools.Method(
+                typeof(StardewValley.Object),
+                "ShouldTimePassForMachine"
+            );
+
+            if (targetMethod == null)
+            {
+                Monitor.Log(
+                    "Object.ShouldTimePassForMachine method was not found.",
+                    LogLevel.Warn
+                );
+                return;
+            }
+
+            HarmonyInstance!.Patch(
+                targetMethod,
+                prefix: new HarmonyMethod(
+                    typeof(MachineTimePassCacheEngine),
+                    nameof(MachineTimePassCacheEngine.Prefix)
+                ),
+                postfix: new HarmonyMethod(
+                    typeof(MachineTimePassCacheEngine),
+                    nameof(MachineTimePassCacheEngine.Postfix)
+                )
+            );
+
+            Monitor.Log(
+                "MachineTimePassCache patch installed.",
+                LogLevel.Info
+            );
+        }
+        catch (Exception ex)
+        {
+            Monitor.Log(
+                $"Failed to install MachineTimePassCache: {ex}",
                 LogLevel.Error
             );
         }
