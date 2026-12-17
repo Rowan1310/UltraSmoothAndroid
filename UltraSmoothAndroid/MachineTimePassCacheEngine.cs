@@ -9,7 +9,7 @@ namespace UltraSmoothAndroid;
 
 internal static class MachineTimePassCacheEngine
 {
-    private readonly struct CacheKey : IEquatable<CacheKey>
+    public readonly struct CacheKey : IEquatable<CacheKey>
     {
         public readonly GameLocation Location;
         public readonly string MachineId;
