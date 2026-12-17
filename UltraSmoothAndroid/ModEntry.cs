@@ -16,6 +16,7 @@ public class ModEntry : Mod
     {
         Config = helper.ReadConfig<ModConfig>();
 
+        // Configure ContextTagCache.
         ContextTagCacheEngine.Configure(
             Config.EnableContextTagCache,
             Config.MaxCacheEntries
@@ -23,26 +24,30 @@ public class ModEntry : Mod
 
         HarmonyInstance = new Harmony(ModManifest.UniqueID);
 
+        // Install cache patches.
         InstallContextTagCachePatch();
+        InstallMachineDataCachePatch();
 
-        // Inspect machine-related game methods and fields.
-        MachineRuntimeInspector.LogRuntimeInfo(Monitor);
-
+        // Clear caches after loading a save.
         helper.Events.GameLoop.SaveLoaded += (_, _) =>
         {
             ContextTagCacheEngine.Clear();
+            MachineDataCacheEngine.Clear();
 
             Monitor.Log(
-                "ContextTagCache cleared after save loaded.",
+                "ContextTagCache and MachineDataCache cleared after save loaded.",
                 LogLevel.Trace
             );
         };
 
+        // Clear caches when returning to title.
         helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
         {
             ContextTagCacheEngine.Clear();
+            MachineDataCacheEngine.Clear();
         };
 
+        // Log ContextTagCache statistics at the end of each day.
         helper.Events.GameLoop.DayEnding += (_, _) =>
         {
             var stats = ContextTagCacheEngine.GetStatistics();
@@ -58,10 +63,29 @@ public class ModEntry : Mod
             ContextTagCacheEngine.Clear();
         };
 
+        // Clear MachineDataCache when machine data is invalidated.
+        helper.Events.Content.AssetsInvalidated += (_, e) =>
+        {
+            foreach (var name in e.NamesWithoutLocale)
+            {
+                if (name.IsEquivalentTo("Data/Machines"))
+                {
+                    MachineDataCacheEngine.Clear();
+
+                    Monitor.Log(
+                        "MachineDataCache cleared after Data/Machines invalidation.",
+                        LogLevel.Trace
+                    );
+
+                    break;
+                }
+            }
+        };
+
         Monitor.Log(
             "UltraSmooth Android initialized. " +
-            "Optimized ContextTagCache enabled: " +
-            $"{Config.EnableContextTagCache}.",
+            $"ContextTagCache: {Config.EnableContextTagCache}. " +
+            "MachineDataCache: enabled.",
             LogLevel.Info
         );
     }
@@ -123,6 +147,50 @@ public class ModEntry : Mod
         {
             Monitor.Log(
                 $"Failed to install ContextTagCache: {ex}",
+                LogLevel.Error
+            );
+        }
+    }
+
+    private void InstallMachineDataCachePatch()
+    {
+        try
+        {
+            var targetMethod = AccessTools.Method(
+                typeof(StardewValley.Object),
+                "GetMachineData"
+            );
+
+            if (targetMethod == null)
+            {
+                Monitor.Log(
+                    "Object.GetMachineData method was not found.",
+                    LogLevel.Warn
+                );
+                return;
+            }
+
+            HarmonyInstance!.Patch(
+                targetMethod,
+                prefix: new HarmonyMethod(
+                    typeof(MachineDataCacheEngine),
+                    nameof(MachineDataCacheEngine.Prefix)
+                ),
+                postfix: new HarmonyMethod(
+                    typeof(MachineDataCacheEngine),
+                    nameof(MachineDataCacheEngine.Postfix)
+                )
+            );
+
+            Monitor.Log(
+                "MachineData lookup cache patch installed.",
+                LogLevel.Info
+            );
+        }
+        catch (Exception ex)
+        {
+            Monitor.Log(
+                $"Failed to install MachineDataCache: {ex}",
                 LogLevel.Error
             );
         }
