@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
+using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
 using StardewValley;
 
@@ -21,11 +22,17 @@ public class ModEntry : Mod
             Config.MaxCacheEntries
         );
 
+        FarmRenderOptimizationEngine.Configure(
+            Config.EnableFarmAnimalOffscreenCulling,
+            Config.FarmAnimalCullingMargin
+        );
+
         HarmonyInstance = new Harmony(ModManifest.UniqueID);
 
         InstallContextTagCachePatch();
         InstallMachineDataCachePatch();
         InstallMachineTimePassCachePatch();
+        InstallFarmAnimalRenderPatch();
 
         helper.Events.GameLoop.SaveLoaded += (_, _) =>
         {
@@ -80,7 +87,9 @@ public class ModEntry : Mod
             "UltraSmooth Android initialized. " +
             $"ContextTagCache: {Config.EnableContextTagCache}. " +
             "MachineDataCache: enabled. " +
-            "MachineTimePassCache: enabled.",
+            "MachineTimePassCache: enabled. " +
+            $"FarmAnimalOffscreenCulling: {Config.EnableFarmAnimalOffscreenCulling}. " +
+            $"CullingMargin: {Config.FarmAnimalCullingMargin}px.",
             LogLevel.Info
         );
     }
@@ -237,6 +246,47 @@ public class ModEntry : Mod
         {
             Monitor.Log(
                 $"Failed to install MachineTimePassCache: {ex}",
+                LogLevel.Error
+            );
+        }
+    }
+
+    private void InstallFarmAnimalRenderPatch()
+    {
+        try
+        {
+            var targetMethod = AccessTools.Method(
+                typeof(FarmAnimal),
+                "draw",
+                new[] { typeof(SpriteBatch) }
+            );
+
+            if (targetMethod == null)
+            {
+                Monitor.Log(
+                    "FarmAnimal.draw was not found.",
+                    LogLevel.Warn
+                );
+                return;
+            }
+
+            HarmonyInstance!.Patch(
+                targetMethod,
+                prefix: new HarmonyMethod(
+                    typeof(FarmRenderOptimizationEngine),
+                    nameof(FarmRenderOptimizationEngine.FarmAnimalDrawPrefix)
+                )
+            );
+
+            Monitor.Log(
+                "Farm animal off-screen culling installed.",
+                LogLevel.Info
+            );
+        }
+        catch (Exception ex)
+        {
+            Monitor.Log(
+                $"Farm rendering optimization failed: {ex}",
                 LogLevel.Error
             );
         }
