@@ -6,4 +6,8 @@ internal class ModConfig
     public bool EnableContextTagCache { get; set; } = true;
 
     public int MaxCacheEntries { get; set; } = 4096;
+
+    public bool EnableFarmAnimalOffscreenCulling { get; set; } = true;
+
+    public int FarmAnimalCullingMargin { get; set; } = 192;
 }
