@@ -2,9 +2,11 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
 using StardewValley;
+using StardewValley.Buildings;
 
 namespace UltraSmoothAndroid;
 
@@ -27,8 +29,8 @@ public class ModEntry : Mod
             Config.FarmAnimalCullingMargin
         );
 
-        FarmAnimalUpdateProfiler.Configure(
-            Config.EnableFarmAnimalUpdateProfiler
+        FarmAnimalUpdateOptimizationEngine.Configure(
+            Config.EnableFarmAnimalUpdateOptimization
         );
 
         HarmonyInstance = new Harmony(ModManifest.UniqueID);
@@ -37,15 +39,14 @@ public class ModEntry : Mod
         InstallMachineDataCachePatch();
         InstallMachineTimePassCachePatch();
         InstallFarmAnimalRenderPatch();
-        InstallFarmAnimalUpdateProfilerPatch();
+        InstallFarmAnimalUpdateOptimizationPatch();
 
         helper.Events.GameLoop.SaveLoaded += (_, _) =>
         {
             ClearAllCaches();
-            FarmAnimalUpdateProfiler.Clear();
 
             Monitor.Log(
-                "UltraSmooth caches and animal profiler cleared after save loaded.",
+                "UltraSmooth caches cleared after save loaded.",
                 LogLevel.Trace
             );
         };
@@ -53,7 +54,6 @@ public class ModEntry : Mod
         helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
         {
             ClearAllCaches();
-            FarmAnimalUpdateProfiler.Clear();
         };
 
         helper.Events.GameLoop.DayEnding += (_, _) =>
@@ -68,10 +68,7 @@ public class ModEntry : Mod
                 LogLevel.Info
             );
 
-            LogFarmAnimalProfiler();
-
             ContextTagCacheEngine.Clear();
-            FarmAnimalUpdateProfiler.Clear();
         };
 
         helper.Events.Content.AssetsInvalidated += (_, e) =>
@@ -100,34 +97,7 @@ public class ModEntry : Mod
             "MachineTimePassCache: enabled. " +
             $"FarmAnimalOffscreenCulling: {Config.EnableFarmAnimalOffscreenCulling}. " +
             $"CullingMargin: {Config.FarmAnimalCullingMargin}px. " +
-            $"FarmAnimalUpdateProfiler: {Config.EnableFarmAnimalUpdateProfiler}.",
-            LogLevel.Info
-        );
-    }
-
-    private void LogFarmAnimalProfiler()
-    {
-        if (!Config.EnableFarmAnimalUpdateProfiler)
-            return;
-
-        var stats = FarmAnimalUpdateProfiler.GetStatistics();
-
-        double totalMs =
-            FarmAnimalUpdateProfiler.ToMilliseconds(stats.TotalTicks);
-
-        double maxMs =
-            FarmAnimalUpdateProfiler.ToMilliseconds(stats.MaxTicks);
-
-        double averageMs = stats.Calls > 0
-            ? totalMs / stats.Calls
-            : 0;
-
-        Monitor.Log(
-            "FarmAnimal Update Profiler: " +
-            $"Calls={stats.Calls}, " +
-            $"Total={totalMs:F3} ms, " +
-            $"Average={averageMs:F5} ms, " +
-            $"Max={maxMs:F5} ms.",
+            $"FarmAnimalUpdateOptimization: {Config.EnableFarmAnimalUpdateOptimization}.",
             LogLevel.Info
         );
     }
@@ -330,16 +300,22 @@ public class ModEntry : Mod
         }
     }
 
-    private void InstallFarmAnimalUpdateProfilerPatch()
+    private void InstallFarmAnimalUpdateOptimizationPatch()
     {
-        if (!Config.EnableFarmAnimalUpdateProfiler)
+        if (!Config.EnableFarmAnimalUpdateOptimization)
             return;
 
         try
         {
             var targetMethod = AccessTools.Method(
                 typeof(FarmAnimal),
-                "updateWhenNotCurrentLocation"
+                "updateWhenNotCurrentLocation",
+                new[]
+                {
+                    typeof(Building),
+                    typeof(GameTime),
+                    typeof(GameLocation)
+                }
             );
 
             if (targetMethod == null)
@@ -354,24 +330,20 @@ public class ModEntry : Mod
             HarmonyInstance!.Patch(
                 targetMethod,
                 prefix: new HarmonyMethod(
-                    typeof(FarmAnimalUpdateProfiler),
-                    nameof(FarmAnimalUpdateProfiler.Prefix)
-                ),
-                postfix: new HarmonyMethod(
-                    typeof(FarmAnimalUpdateProfiler),
-                    nameof(FarmAnimalUpdateProfiler.Postfix)
+                    typeof(FarmAnimalUpdateOptimizationEngine),
+                    nameof(FarmAnimalUpdateOptimizationEngine.Prefix)
                 )
             );
 
             Monitor.Log(
-                "FarmAnimal update profiler installed.",
+                "Farm animal update optimization installed.",
                 LogLevel.Info
             );
         }
         catch (Exception ex)
         {
             Monitor.Log(
-                $"FarmAnimal update profiler failed: {ex}",
+                $"Farm animal update optimization failed: {ex}",
                 LogLevel.Error
             );
         }
