@@ -307,7 +307,42 @@ public class ModEntry : Mod
 
         try
         {
-            var targetMethod = AccessTools.Method(
+            // Update ketika hewan berada di lokasi aktif.
+            var currentMethod = AccessTools.Method(
+                typeof(FarmAnimal),
+                "updateWhenCurrentLocation",
+                new[]
+                {
+                    typeof(GameTime),
+                    typeof(GameLocation)
+                }
+            );
+
+            if (currentMethod == null)
+            {
+                Monitor.Log(
+                    "FarmAnimal.updateWhenCurrentLocation was not found.",
+                    LogLevel.Warn
+                );
+            }
+            else
+            {
+                HarmonyInstance!.Patch(
+                    currentMethod,
+                    prefix: new HarmonyMethod(
+                        typeof(FarmAnimalUpdateOptimizationEngine),
+                        nameof(FarmAnimalUpdateOptimizationEngine.PrefixCurrentLocation)
+                    )
+                );
+
+                Monitor.Log(
+                    "FarmAnimal current-location update patch installed.",
+                    LogLevel.Info
+                );
+            }
+
+            // Update ketika hewan berada di lokasi nonaktif.
+            var notCurrentMethod = AccessTools.Method(
                 typeof(FarmAnimal),
                 "updateWhenNotCurrentLocation",
                 new[]
@@ -318,27 +353,28 @@ public class ModEntry : Mod
                 }
             );
 
-            if (targetMethod == null)
+            if (notCurrentMethod == null)
             {
                 Monitor.Log(
                     "FarmAnimal.updateWhenNotCurrentLocation was not found.",
                     LogLevel.Warn
                 );
-                return;
             }
+            else
+            {
+                HarmonyInstance!.Patch(
+                    notCurrentMethod,
+                    prefix: new HarmonyMethod(
+                        typeof(FarmAnimalUpdateOptimizationEngine),
+                        nameof(FarmAnimalUpdateOptimizationEngine.PrefixNotCurrentLocation)
+                    )
+                );
 
-            HarmonyInstance!.Patch(
-                targetMethod,
-                prefix: new HarmonyMethod(
-                    typeof(FarmAnimalUpdateOptimizationEngine),
-                    nameof(FarmAnimalUpdateOptimizationEngine.Prefix)
-                )
-            );
-
-            Monitor.Log(
-                "Farm animal update optimization installed.",
-                LogLevel.Info
-            );
+                Monitor.Log(
+                    "FarmAnimal non-current-location update patch installed.",
+                    LogLevel.Info
+                );
+            }
         }
         catch (Exception ex)
         {
