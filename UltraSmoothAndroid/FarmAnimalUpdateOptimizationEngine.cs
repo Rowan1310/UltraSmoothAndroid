@@ -1,14 +1,8 @@
 
 using StardewValley;
-using StardewValley.Buildings;
 
 namespace UltraSmoothAndroid;
 
-/// <summary>
-/// Suppresses indoor farm animal updates while the player is
-/// outside the animal building and its door is closed.
-/// Only applies while the player is on the Farm map.
-/// </summary>
 internal static class FarmAnimalUpdateOptimizationEngine
 {
     private static bool Enabled = true;
@@ -20,30 +14,30 @@ internal static class FarmAnimalUpdateOptimizationEngine
 
     internal static bool Prefix(
         FarmAnimal __instance,
-        Building parentBuilding,
+        StardewValley.Buildings.Building currentBuilding,
         GameLocation environment)
     {
         if (!Enabled)
             return true;
 
-        // Never interfere outside the Farm map.
+        // Hanya berlaku ketika player berada di Farm.
         if (Game1.currentLocation is not Farm)
             return true;
 
-        // Fail open if the building reference is unavailable.
-        if (parentBuilding == null)
+        // Jika referensi kandang tidak tersedia, biarkan vanilla.
+        if (currentBuilding == null)
             return true;
 
-        // Open door: allow normal animal updates.
-        if (parentBuilding.animalDoorOpen.Value)
+        // Prioritas pintu: jika terbuka, update selalu aktif.
+        if (currentBuilding.animalDoorOpen.Value)
             return true;
 
-        // Closed door: allow updates if the player is inside
-        // this exact animal building.
-        if (Game1.currentLocation == parentBuilding.GetIndoors())
+        // Jika pintu tertutup, periksa posisi player.
+        // Update aktif jika player berada di dalam kandang ini.
+        if (Game1.currentLocation == currentBuilding.GetIndoors())
             return true;
 
-        // Closed door + player outside this building.
+        // Pintu tertutup dan player berada di luar kandang.
         return false;
     }
 }
