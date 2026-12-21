@@ -27,19 +27,25 @@ public class ModEntry : Mod
             Config.FarmAnimalCullingMargin
         );
 
+        FarmAnimalUpdateProfiler.Configure(
+            Config.EnableFarmAnimalUpdateProfiler
+        );
+
         HarmonyInstance = new Harmony(ModManifest.UniqueID);
 
         InstallContextTagCachePatch();
         InstallMachineDataCachePatch();
         InstallMachineTimePassCachePatch();
         InstallFarmAnimalRenderPatch();
+        InstallFarmAnimalUpdateProfilerPatch();
 
         helper.Events.GameLoop.SaveLoaded += (_, _) =>
         {
             ClearAllCaches();
+            FarmAnimalUpdateProfiler.Clear();
 
             Monitor.Log(
-                "UltraSmooth caches cleared after save loaded.",
+                "UltraSmooth caches and animal profiler cleared after save loaded.",
                 LogLevel.Trace
             );
         };
@@ -47,6 +53,7 @@ public class ModEntry : Mod
         helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
         {
             ClearAllCaches();
+            FarmAnimalUpdateProfiler.Clear();
         };
 
         helper.Events.GameLoop.DayEnding += (_, _) =>
@@ -61,7 +68,10 @@ public class ModEntry : Mod
                 LogLevel.Info
             );
 
+            LogFarmAnimalProfiler();
+
             ContextTagCacheEngine.Clear();
+            FarmAnimalUpdateProfiler.Clear();
         };
 
         helper.Events.Content.AssetsInvalidated += (_, e) =>
@@ -89,7 +99,35 @@ public class ModEntry : Mod
             "MachineDataCache: enabled. " +
             "MachineTimePassCache: enabled. " +
             $"FarmAnimalOffscreenCulling: {Config.EnableFarmAnimalOffscreenCulling}. " +
-            $"CullingMargin: {Config.FarmAnimalCullingMargin}px.",
+            $"CullingMargin: {Config.FarmAnimalCullingMargin}px. " +
+            $"FarmAnimalUpdateProfiler: {Config.EnableFarmAnimalUpdateProfiler}.",
+            LogLevel.Info
+        );
+    }
+
+    private void LogFarmAnimalProfiler()
+    {
+        if (!Config.EnableFarmAnimalUpdateProfiler)
+            return;
+
+        var stats = FarmAnimalUpdateProfiler.GetStatistics();
+
+        double totalMs =
+            FarmAnimalUpdateProfiler.ToMilliseconds(stats.TotalTicks);
+
+        double maxMs =
+            FarmAnimalUpdateProfiler.ToMilliseconds(stats.MaxTicks);
+
+        double averageMs = stats.Calls > 0
+            ? totalMs / stats.Calls
+            : 0;
+
+        Monitor.Log(
+            "FarmAnimal Update Profiler: " +
+            $"Calls={stats.Calls}, " +
+            $"Total={totalMs:F3} ms, " +
+            $"Average={averageMs:F5} ms, " +
+            $"Max={maxMs:F5} ms.",
             LogLevel.Info
         );
     }
@@ -287,6 +325,53 @@ public class ModEntry : Mod
         {
             Monitor.Log(
                 $"Farm rendering optimization failed: {ex}",
+                LogLevel.Error
+            );
+        }
+    }
+
+    private void InstallFarmAnimalUpdateProfilerPatch()
+    {
+        if (!Config.EnableFarmAnimalUpdateProfiler)
+            return;
+
+        try
+        {
+            var targetMethod = AccessTools.Method(
+                typeof(FarmAnimal),
+                "updateWhenNotCurrentLocation"
+            );
+
+            if (targetMethod == null)
+            {
+                Monitor.Log(
+                    "FarmAnimal.updateWhenNotCurrentLocation was not found.",
+                    LogLevel.Warn
+                );
+                return;
+            }
+
+            HarmonyInstance!.Patch(
+                targetMethod,
+                prefix: new HarmonyMethod(
+                    typeof(FarmAnimalUpdateProfiler),
+                    nameof(FarmAnimalUpdateProfiler.Prefix)
+                ),
+                postfix: new HarmonyMethod(
+                    typeof(FarmAnimalUpdateProfiler),
+                    nameof(FarmAnimalUpdateProfiler.Postfix)
+                )
+            );
+
+            Monitor.Log(
+                "FarmAnimal update profiler installed.",
+                LogLevel.Info
+            );
+        }
+        catch (Exception ex)
+        {
+            Monitor.Log(
+                $"FarmAnimal update profiler failed: {ex}",
                 LogLevel.Error
             );
         }
