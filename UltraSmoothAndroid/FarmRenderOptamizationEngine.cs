@@ -3,6 +3,10 @@ using StardewValley;
 
 namespace UltraSmoothAndroid;
 
+/// <summary>
+/// Rendering-only optimization for farm animals.
+/// Does not skip update, movement, pathfinding, production, or interaction.
+/// </summary>
 internal static class FarmRenderOptimizationEngine
 {
     private static bool Enabled;
@@ -23,7 +27,7 @@ internal static class FarmRenderOptimizationEngine
             return true;
 
         return Utility.isOnScreen(
-            __instance.getTileLocationPoint(),
+            __instance.TilePoint,
             Margin,
             Game1.currentLocation
         );
