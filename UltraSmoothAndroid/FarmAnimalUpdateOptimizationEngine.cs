@@ -2,6 +2,7 @@
 using StardewValley;
 using StardewValley.Buildings;
 using StardewValley.Locations;
+using Microsoft.Xna.Framework;
 
 namespace UltraSmoothAndroid;
 
@@ -14,56 +15,85 @@ internal static class FarmAnimalUpdateOptimizationEngine
         Enabled = enabled;
     }
 
-    private static bool ShouldRun(FarmAnimal animal)
+    private static bool ShouldForceSleep(FarmAnimal animal)
     {
         if (!Enabled)
-            return true;
+            return false;
 
         Building? home = animal.home;
 
-        // Hewan tanpa kandang tetap menggunakan update vanilla.
         if (home == null)
-            return true;
+            return false;
 
         // Hanya kandang yang berada di Farm.
         if (home.GetParentLocation() is not Farm)
-            return true;
+            return false;
 
-        GameLocation? playerLocation = Game1.player?.currentLocation;
+        // Jangan membekukan animal yang sedang berada di luar kandang.
+        if (!animal.IsHome)
+            return false;
+
+        GameLocation? playerLocation =
+            Game1.player?.currentLocation;
 
         if (playerLocation == null)
-            return true;
+            return false;
 
-        // Pastikan player masih berada di area Farm.
         bool playerOnFarm =
             playerLocation is Farm ||
             playerLocation is FarmHouse ||
             playerLocation.ParentBuilding?.GetParentLocation() is Farm;
 
-        // Di luar Farm: jalankan vanilla.
+        // Di luar area Farm: vanilla tetap berjalan.
         if (!playerOnFarm)
-            return true;
+            return false;
 
         // PRIORITAS PINTU:
-        // Pintu terbuka = update selalu aktif.
+        // Pintu terbuka = update normal.
         if (home.animalDoorOpen.Value)
-            return true;
+            return false;
 
         // PRIORITAS PLAYER:
-        // Pintu tertutup = aktif hanya di kandang hewan tersebut.
+        // Pintu tertutup dan player berada di dalam
+        // kandang animal ini = update normal.
         if (playerLocation == home.GetIndoors())
-            return true;
+            return false;
 
-        // Pintu tertutup dan player di luar kandang.
-        return false;
+        // Pintu tertutup dan player berada di luar kandang.
+        return true;
+    }
+
+    private static void ForceSleep(FarmAnimal animal)
+    {
+        // Hentikan gerakan.
+        animal.Halt();
+
+        // Hentikan animasi berjalan.
+        animal.Sprite.StopAnimation();
+
+        // Bersihkan gerakan khusus.
+        animal.isSwimming.Value = false;
+        animal.hopOffset = Vector2.Zero;
+        animal.uniqueFrameAccumulator = -1;
+
+        // Gunakan frame tidur bawaan Stardew Valley.
+        animal.Sprite.currentFrame =
+            animal.buildingTypeILiveIn.Value.Contains("Coop")
+                ? 16
+                : 12;
+
+        animal.FacingDirection = 2;
+        animal.Sprite.UpdateSourceRect();
     }
 
     internal static bool PrefixCurrentLocation(
         FarmAnimal __instance,
         ref bool __result)
     {
-        if (ShouldRun(__instance))
+        if (!ShouldForceSleep(__instance))
             return true;
+
+        ForceSleep(__instance);
 
         __result = false;
         return false;
@@ -72,22 +102,21 @@ internal static class FarmAnimalUpdateOptimizationEngine
     internal static bool PrefixNotCurrentLocation(
         FarmAnimal __instance)
     {
-        return ShouldRun(__instance);
+        if (!ShouldForceSleep(__instance))
+            return true;
+
+        ForceSleep(__instance);
+        return false;
     }
 
-    internal static bool PrefixTenMinuteUpdate(
-        FarmAnimal __instance)
-    {
-        return ShouldRun(__instance);
-    }
-
-    // AI dan perilaku internal hewan.
     internal static bool PrefixBehaviors(
         FarmAnimal __instance,
         ref bool __result)
     {
-        if (ShouldRun(__instance))
+        if (!ShouldForceSleep(__instance))
             return true;
+
+        ForceSleep(__instance);
 
         __result = false;
         return false;
