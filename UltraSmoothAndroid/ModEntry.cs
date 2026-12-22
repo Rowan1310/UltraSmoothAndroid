@@ -694,6 +694,9 @@ public class ModEntry : Mod
     {
         try
         {
+            // Initialize Workbench diagnostic logging.
+            WorkbenchCraftingCacheEngine.Configure(Monitor);
+
             var drawMethod = AccessTools.Method(
                 typeof(StardewValley.Menus.CraftingPage),
                 "draw",
