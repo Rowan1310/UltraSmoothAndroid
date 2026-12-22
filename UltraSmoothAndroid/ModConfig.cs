@@ -16,4 +16,9 @@ internal class ModConfig
     public int FarmBuildingCullingMargin { get; set; } = 256;
 
     public bool EnableFarmAnimalUpdateOptimization { get; set; } = true;
+
+    // Farm camera smoothing
+    public bool EnableFarmCameraSmoothing { get; set; } = true;
+
+    public float FarmCameraSmoothingSpeed { get; set; } = 8f;
 }
