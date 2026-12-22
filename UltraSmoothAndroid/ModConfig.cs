@@ -11,5 +11,9 @@ internal class ModConfig
 
     public int FarmAnimalCullingMargin { get; set; } = 192;
 
+    public bool EnableFarmBuildingOffscreenCulling { get; set; } = true;
+
+    public int FarmBuildingCullingMargin { get; set; } = 256;
+
     public bool EnableFarmAnimalUpdateOptimization { get; set; } = true;
 }
