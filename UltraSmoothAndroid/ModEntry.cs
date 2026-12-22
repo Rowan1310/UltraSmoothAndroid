@@ -128,7 +128,7 @@ public class ModEntry : Mod
         );
     }
 
-    private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
+    private void OnGameLaunched(object? sender, EventArgs e)
     {
         RegisterGenericModConfigMenu();
     }
@@ -157,7 +157,7 @@ public class ModEntry : Mod
                 save: SaveConfig
             );
 
-            // Context and cache settings
+            // Context Tag Cache
             configMenu.AddSectionTitle(
                 ModManifest,
                 () => "Context Tag Cache"
@@ -190,7 +190,7 @@ public class ModEntry : Mod
                 interval: 256
             );
 
-            // Animal rendering
+            // Farm Animal Rendering
             configMenu.AddSectionTitle(
                 ModManifest,
                 () => "Farm Animal Rendering"
@@ -223,7 +223,7 @@ public class ModEntry : Mod
                 interval: 32
             );
 
-            // Building rendering
+            // Farm Building Rendering
             configMenu.AddSectionTitle(
                 ModManifest,
                 () => "Farm Building Rendering"
@@ -256,7 +256,7 @@ public class ModEntry : Mod
                 interval: 64
             );
 
-            // Animal update optimization
+            // Farm Animal Update
             configMenu.AddSectionTitle(
                 ModManifest,
                 () => "Farm Animal Update"
@@ -274,7 +274,7 @@ public class ModEntry : Mod
                 () => "Reduce animal updates according to the existing door and player-location rules."
             );
 
-            // Camera smoothing
+            // Farm Camera Smoothing
             configMenu.AddSectionTitle(
                 ModManifest,
                 () => "Farm Camera Smoothing"
