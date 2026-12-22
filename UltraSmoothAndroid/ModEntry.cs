@@ -5,6 +5,7 @@ using HarmonyLib;
 using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
 using StardewValley;
+using StardewValley.Buildings;
 using StardewValley.Locations;
 
 namespace UltraSmoothAndroid;
@@ -28,6 +29,11 @@ public class ModEntry : Mod
             Config.FarmAnimalCullingMargin
         );
 
+        FarmBuildingRenderOptimizationEngine.Configure(
+            Config.EnableFarmBuildingOffscreenCulling,
+            Config.FarmBuildingCullingMargin
+        );
+
         FarmAnimalUpdateOptimizationEngine.Configure(
             Config.EnableFarmAnimalUpdateOptimization
         );
@@ -38,6 +44,7 @@ public class ModEntry : Mod
         InstallMachineDataCachePatch();
         InstallMachineTimePassCachePatch();
         InstallFarmAnimalRenderPatch();
+        InstallFarmBuildingRenderPatch();
         InstallFarmAnimalSleepPatch();
 
         helper.Events.GameLoop.SaveLoaded += (_, _) =>
@@ -95,7 +102,9 @@ public class ModEntry : Mod
             "MachineDataCache: enabled. " +
             "MachineTimePassCache: enabled. " +
             $"FarmAnimalOffscreenCulling: {Config.EnableFarmAnimalOffscreenCulling}. " +
-            $"CullingMargin: {Config.FarmAnimalCullingMargin}px. " +
+            $"AnimalCullingMargin: {Config.FarmAnimalCullingMargin}px. " +
+            $"FarmBuildingOffscreenCulling: {Config.EnableFarmBuildingOffscreenCulling}. " +
+            $"BuildingCullingMargin: {Config.FarmBuildingCullingMargin}px. " +
             $"FarmAnimalSleepOptimization: {Config.EnableFarmAnimalUpdateOptimization}.",
             LogLevel.Info
         );
@@ -294,6 +303,47 @@ public class ModEntry : Mod
         {
             Monitor.Log(
                 $"Farm rendering optimization failed: {ex}",
+                LogLevel.Error
+            );
+        }
+    }
+
+    private void InstallFarmBuildingRenderPatch()
+    {
+        try
+        {
+            var targetMethod = AccessTools.Method(
+                typeof(Building),
+                "draw",
+                new[] { typeof(SpriteBatch) }
+            );
+
+            if (targetMethod == null)
+            {
+                Monitor.Log(
+                    "Building.draw(SpriteBatch) was not found.",
+                    LogLevel.Warn
+                );
+                return;
+            }
+
+            HarmonyInstance!.Patch(
+                targetMethod,
+                prefix: new HarmonyMethod(
+                    typeof(FarmBuildingRenderOptimizationEngine),
+                    nameof(FarmBuildingRenderOptimizationEngine.BuildingDrawPrefix)
+                )
+            );
+
+            Monitor.Log(
+                "Farm building off-screen culling installed.",
+                LogLevel.Info
+            );
+        }
+        catch (Exception ex)
+        {
+            Monitor.Log(
+                $"Farm building rendering optimization failed: {ex}",
                 LogLevel.Error
             );
         }
