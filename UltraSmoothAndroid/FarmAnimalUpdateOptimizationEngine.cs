@@ -21,11 +21,11 @@ internal static class FarmAnimalUpdateOptimizationEngine
 
         Building? home = animal.home;
 
-        // Jangan mengubah hewan yang tidak memiliki kandang.
+        // Hewan tanpa kandang tetap menggunakan update vanilla.
         if (home == null)
             return true;
 
-        // Hanya bangunan yang berada di Farm.
+        // Optimasi hanya berlaku untuk kandang yang berada di Farm.
         if (home.GetParentLocation() is not Farm)
             return true;
 
@@ -34,35 +34,32 @@ internal static class FarmAnimalUpdateOptimizationEngine
         if (playerLocation == null)
             return true;
 
-        // Pastikan pemain memang berada di area Farm,
-        // termasuk interior bangunan di Farm dan FarmHouse.
+        // Farm, FarmHouse, dan interior bangunan di Farm.
         bool playerOnFarm =
             playerLocation is Farm ||
             playerLocation is FarmHouse ||
             playerLocation.ParentBuilding?.GetParentLocation() is Farm;
 
+        // Di luar area Farm: jangan membatasi update vanilla.
         if (!playerOnFarm)
             return true;
 
-        // Prioritas pertama: pintu terbuka berarti update aktif.
+        // PRIORITAS PINTU:
+        // Jika pintu terbuka, update selalu berjalan.
         if (home.animalDoorOpen.Value)
             return true;
 
-        // Pintu tertutup: update aktif jika pemain berada
-        // di dalam kandang milik hewan tersebut.
+        // PRIORITAS PLAYER:
+        // Jika pintu tertutup, update hanya berjalan
+        // ketika player berada di dalam kandang hewan tersebut.
         if (playerLocation == home.GetIndoors())
             return true;
 
-        // Pintu tertutup dan pemain berada di luar kandang.
+        // Pintu tertutup dan player di luar kandang.
         return false;
     }
 
-    internal static bool PrefixNotCurrentLocation(
-        FarmAnimal __instance)
-    {
-        return ShouldRun(__instance);
-    }
-
+    // Hewan berada di lokasi aktif.
     internal static bool PrefixCurrentLocation(
         FarmAnimal __instance,
         ref bool __result)
@@ -70,10 +67,22 @@ internal static class FarmAnimalUpdateOptimizationEngine
         if (ShouldRun(__instance))
             return true;
 
-        // Metode asli mengembalikan bool.
-        // Jika dilewati, hasilnya harus false.
         __result = false;
-
         return false;
+    }
+
+    // Hewan berada di lokasi nonaktif.
+    internal static bool PrefixNotCurrentLocation(
+        FarmAnimal __instance)
+    {
+        return ShouldRun(__instance);
+    }
+
+    // Update setiap sepuluh menit waktu game.
+    // Menggunakan aturan yang sama persis.
+    internal static bool PrefixTenMinuteUpdate(
+        FarmAnimal __instance)
+    {
+        return ShouldRun(__instance);
     }
 }
