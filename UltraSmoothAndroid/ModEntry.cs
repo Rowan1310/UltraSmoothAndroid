@@ -20,29 +20,7 @@ public class ModEntry : Mod
     {
         Config = helper.ReadConfig<ModConfig>();
 
-        ContextTagCacheEngine.Configure(
-            Config.EnableContextTagCache,
-            Config.MaxCacheEntries
-        );
-
-        FarmRenderOptimizationEngine.Configure(
-            Config.EnableFarmAnimalOffscreenCulling,
-            Config.FarmAnimalCullingMargin
-        );
-
-        FarmBuildingRenderOptimizationEngine.Configure(
-            Config.EnableFarmBuildingOffscreenCulling,
-            Config.FarmBuildingCullingMargin
-        );
-
-        FarmAnimalUpdateOptimizationEngine.Configure(
-            Config.EnableFarmAnimalUpdateOptimization
-        );
-
-        FarmCameraSmoothingEngine.Configure(
-            Config.EnableFarmCameraSmoothing,
-            Config.FarmCameraSmoothingSpeed
-        );
+        ApplyConfig();
 
         HarmonyInstance = new Harmony(ModManifest.UniqueID);
 
@@ -53,6 +31,8 @@ public class ModEntry : Mod
         InstallFarmBuildingRenderPatch();
         InstallFarmAnimalSleepPatch();
         InstallFarmCameraSmoothingPatch();
+
+        helper.Events.GameLoop.GameLaunched += OnGameLaunched;
 
         helper.Events.GameLoop.SaveLoaded += (_, _) =>
         {
@@ -117,6 +97,248 @@ public class ModEntry : Mod
             $"FarmAnimalSleepOptimization: {Config.EnableFarmAnimalUpdateOptimization}. " +
             $"FarmCameraSmoothing: {Config.EnableFarmCameraSmoothing}. " +
             $"CameraSmoothingSpeed: {Config.FarmCameraSmoothingSpeed}.",
+            LogLevel.Info
+        );
+    }
+
+    private void ApplyConfig()
+    {
+        ContextTagCacheEngine.Configure(
+            Config.EnableContextTagCache,
+            Config.MaxCacheEntries
+        );
+
+        FarmRenderOptimizationEngine.Configure(
+            Config.EnableFarmAnimalOffscreenCulling,
+            Config.FarmAnimalCullingMargin
+        );
+
+        FarmBuildingRenderOptimizationEngine.Configure(
+            Config.EnableFarmBuildingOffscreenCulling,
+            Config.FarmBuildingCullingMargin
+        );
+
+        FarmAnimalUpdateOptimizationEngine.Configure(
+            Config.EnableFarmAnimalUpdateOptimization
+        );
+
+        FarmCameraSmoothingEngine.Configure(
+            Config.EnableFarmCameraSmoothing,
+            Config.FarmCameraSmoothingSpeed
+        );
+    }
+
+    private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
+    {
+        RegisterGenericModConfigMenu();
+    }
+
+    private void RegisterGenericModConfigMenu()
+    {
+        try
+        {
+            var configMenu =
+                Helper.ModRegistry.GetApi<IGenericModConfigMenuApi>(
+                    "spacechase0.GenericModConfigMenu"
+                );
+
+            if (configMenu is null)
+            {
+                Monitor.Log(
+                    "GMCM not found. Configuration menu integration skipped.",
+                    LogLevel.Info
+                );
+                return;
+            }
+
+            configMenu.Register(
+                mod: ModManifest,
+                reset: ResetConfig,
+                save: SaveConfig
+            );
+
+            // Context and cache settings
+            configMenu.AddSectionTitle(
+                ModManifest,
+                () => "Context Tag Cache"
+            );
+
+            configMenu.AddBoolOption(
+                ModManifest,
+                () => Config.EnableContextTagCache,
+                value =>
+                {
+                    Config.EnableContextTagCache = value;
+                    ApplyConfig();
+                },
+                () => "Enable Context Tag Cache",
+                () => "Enable caching for item context tag checks."
+            );
+
+            configMenu.AddNumberOption(
+                ModManifest,
+                () => Config.MaxCacheEntries,
+                value =>
+                {
+                    Config.MaxCacheEntries = value;
+                    ApplyConfig();
+                },
+                () => "Maximum Cache Entries",
+                () => "Maximum number of cached context tag entries.",
+                min: 256,
+                max: 16384,
+                interval: 256
+            );
+
+            // Animal rendering
+            configMenu.AddSectionTitle(
+                ModManifest,
+                () => "Farm Animal Rendering"
+            );
+
+            configMenu.AddBoolOption(
+                ModManifest,
+                () => Config.EnableFarmAnimalOffscreenCulling,
+                value =>
+                {
+                    Config.EnableFarmAnimalOffscreenCulling = value;
+                    ApplyConfig();
+                },
+                () => "Enable Animal Off-screen Culling",
+                () => "Skip drawing farm animals outside the visible screen area."
+            );
+
+            configMenu.AddNumberOption(
+                ModManifest,
+                () => Config.FarmAnimalCullingMargin,
+                value =>
+                {
+                    Config.FarmAnimalCullingMargin = value;
+                    ApplyConfig();
+                },
+                () => "Animal Culling Margin",
+                () => "Extra screen margin around animals before drawing is skipped.",
+                min: 64,
+                max: 512,
+                interval: 32
+            );
+
+            // Building rendering
+            configMenu.AddSectionTitle(
+                ModManifest,
+                () => "Farm Building Rendering"
+            );
+
+            configMenu.AddBoolOption(
+                ModManifest,
+                () => Config.EnableFarmBuildingOffscreenCulling,
+                value =>
+                {
+                    Config.EnableFarmBuildingOffscreenCulling = value;
+                    ApplyConfig();
+                },
+                () => "Enable Building Off-screen Culling",
+                () => "Skip drawing farm buildings outside the visible screen area."
+            );
+
+            configMenu.AddNumberOption(
+                ModManifest,
+                () => Config.FarmBuildingCullingMargin,
+                value =>
+                {
+                    Config.FarmBuildingCullingMargin = value;
+                    ApplyConfig();
+                },
+                () => "Building Culling Margin",
+                () => "Extra screen margin around buildings before drawing is skipped.",
+                min: 64,
+                max: 1024,
+                interval: 64
+            );
+
+            // Animal update optimization
+            configMenu.AddSectionTitle(
+                ModManifest,
+                () => "Farm Animal Update"
+            );
+
+            configMenu.AddBoolOption(
+                ModManifest,
+                () => Config.EnableFarmAnimalUpdateOptimization,
+                value =>
+                {
+                    Config.EnableFarmAnimalUpdateOptimization = value;
+                    ApplyConfig();
+                },
+                () => "Enable Animal Sleep Optimization",
+                () => "Reduce animal updates according to the existing door and player-location rules."
+            );
+
+            // Camera smoothing
+            configMenu.AddSectionTitle(
+                ModManifest,
+                () => "Farm Camera Smoothing"
+            );
+
+            configMenu.AddBoolOption(
+                ModManifest,
+                () => Config.EnableFarmCameraSmoothing,
+                value =>
+                {
+                    Config.EnableFarmCameraSmoothing = value;
+                    ApplyConfig();
+                },
+                () => "Enable Farm Camera Smoothing",
+                () => "Smooth camera movement independently from player movement on the Farm map."
+            );
+
+            configMenu.AddNumberOption(
+                ModManifest,
+                () => Config.FarmCameraSmoothingSpeed,
+                value =>
+                {
+                    Config.FarmCameraSmoothingSpeed = value;
+                    ApplyConfig();
+                },
+                () => "Camera Smoothing Speed",
+                () => "Higher values make the camera follow the target more quickly.",
+                min: 2f,
+                max: 30f,
+                interval: 1f,
+                formatValue: value => value.ToString("0.0")
+            );
+
+            Monitor.Log(
+                "GMCM integration registered successfully.",
+                LogLevel.Info
+            );
+        }
+        catch (Exception ex)
+        {
+            Monitor.Log(
+                $"GMCM registration failed: {ex}",
+                LogLevel.Error
+            );
+        }
+    }
+
+    private void ResetConfig()
+    {
+        Config = new ModConfig();
+        ApplyConfig();
+
+        Monitor.Log(
+            "Configuration reset to default values.",
+            LogLevel.Info
+        );
+    }
+
+    private void SaveConfig()
+    {
+        Helper.WriteConfig(Config);
+
+        Monitor.Log(
+            "Configuration saved.",
             LogLevel.Info
         );
     }
