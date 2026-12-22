@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
 using StardewValley;
@@ -38,6 +39,11 @@ public class ModEntry : Mod
             Config.EnableFarmAnimalUpdateOptimization
         );
 
+        FarmCameraSmoothingEngine.Configure(
+            Config.EnableFarmCameraSmoothing,
+            Config.FarmCameraSmoothingSpeed
+        );
+
         HarmonyInstance = new Harmony(ModManifest.UniqueID);
 
         InstallContextTagCachePatch();
@@ -46,10 +52,12 @@ public class ModEntry : Mod
         InstallFarmAnimalRenderPatch();
         InstallFarmBuildingRenderPatch();
         InstallFarmAnimalSleepPatch();
+        InstallFarmCameraSmoothingPatch();
 
         helper.Events.GameLoop.SaveLoaded += (_, _) =>
         {
             ClearAllCaches();
+            FarmCameraSmoothingEngine.Reset();
 
             Monitor.Log(
                 "UltraSmooth caches cleared after save loaded.",
@@ -60,6 +68,7 @@ public class ModEntry : Mod
         helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
         {
             ClearAllCaches();
+            FarmCameraSmoothingEngine.Reset();
         };
 
         helper.Events.GameLoop.DayEnding += (_, _) =>
@@ -105,7 +114,9 @@ public class ModEntry : Mod
             $"AnimalCullingMargin: {Config.FarmAnimalCullingMargin}px. " +
             $"FarmBuildingOffscreenCulling: {Config.EnableFarmBuildingOffscreenCulling}. " +
             $"BuildingCullingMargin: {Config.FarmBuildingCullingMargin}px. " +
-            $"FarmAnimalSleepOptimization: {Config.EnableFarmAnimalUpdateOptimization}.",
+            $"FarmAnimalSleepOptimization: {Config.EnableFarmAnimalUpdateOptimization}. " +
+            $"FarmCameraSmoothing: {Config.EnableFarmCameraSmoothing}. " +
+            $"CameraSmoothingSpeed: {Config.FarmCameraSmoothingSpeed}.",
             LogLevel.Info
         );
     }
@@ -362,10 +373,6 @@ public class ModEntry : Mod
 
         try
         {
-            // ==========================================
-            // 1. CURRENT LOCATION UPDATE
-            // ==========================================
-
             var currentMethod = AccessTools.Method(
                 typeof(FarmAnimal),
                 "updateWhenCurrentLocation"
@@ -394,10 +401,6 @@ public class ModEntry : Mod
                 );
             }
 
-            // ==========================================
-            // 2. NOT CURRENT LOCATION UPDATE
-            // ==========================================
-
             var notCurrentMethod = AccessTools.Method(
                 typeof(FarmAnimal),
                 "updateWhenNotCurrentLocation"
@@ -425,10 +428,6 @@ public class ModEntry : Mod
                     LogLevel.Info
                 );
             }
-
-            // ==========================================
-            // 3. ANIMAL BEHAVIORS
-            // ==========================================
 
             var behaviorsMethod = AccessTools.Method(
                 typeof(FarmAnimal),
@@ -462,6 +461,64 @@ public class ModEntry : Mod
         {
             Monitor.Log(
                 $"Farm animal sleep optimization failed: {ex}",
+                LogLevel.Error
+            );
+        }
+    }
+
+    private void InstallFarmCameraSmoothingPatch()
+    {
+        if (!Config.EnableFarmCameraSmoothing)
+        {
+            Monitor.Log(
+                "Farm camera smoothing is disabled.",
+                LogLevel.Info
+            );
+            return;
+        }
+
+        try
+        {
+            var targetMethod = AccessTools.Method(
+                typeof(Game1),
+                "UpdateViewPort",
+                new[]
+                {
+                    typeof(bool),
+                    typeof(Point)
+                }
+            );
+
+            if (targetMethod == null)
+            {
+                Monitor.Log(
+                    "Game1.UpdateViewPort(bool, Point) was not found.",
+                    LogLevel.Warn
+                );
+                return;
+            }
+
+            HarmonyInstance!.Patch(
+                targetMethod,
+                prefix: new HarmonyMethod(
+                    typeof(FarmCameraSmoothingEngine),
+                    nameof(FarmCameraSmoothingEngine.Prefix)
+                ),
+                postfix: new HarmonyMethod(
+                    typeof(FarmCameraSmoothingEngine),
+                    nameof(FarmCameraSmoothingEngine.Postfix)
+                )
+            );
+
+            Monitor.Log(
+                "Independent Farm camera smoothing installed.",
+                LogLevel.Info
+            );
+        }
+        catch (Exception ex)
+        {
+            Monitor.Log(
+                $"Farm camera smoothing installation failed: {ex}",
                 LogLevel.Error
             );
         }
