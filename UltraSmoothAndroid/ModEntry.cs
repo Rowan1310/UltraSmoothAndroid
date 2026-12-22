@@ -307,7 +307,9 @@ public class ModEntry : Mod
 
         try
         {
-            // Update ketika hewan berada di lokasi aktif.
+            // ==========================================
+            // 1. UPDATE CURRENT LOCATION
+            // ==========================================
             var currentMethod = AccessTools.Method(
                 typeof(FarmAnimal),
                 "updateWhenCurrentLocation",
@@ -341,7 +343,9 @@ public class ModEntry : Mod
                 );
             }
 
-            // Update ketika hewan berada di lokasi nonaktif.
+            // ==========================================
+            // 2. UPDATE NOT CURRENT LOCATION
+            // ==========================================
             var notCurrentMethod = AccessTools.Method(
                 typeof(FarmAnimal),
                 "updateWhenNotCurrentLocation",
@@ -372,6 +376,42 @@ public class ModEntry : Mod
 
                 Monitor.Log(
                     "FarmAnimal non-current-location update patch installed.",
+                    LogLevel.Info
+                );
+            }
+
+            // ==========================================
+            // 3. UPDATE PER TEN MINUTES
+            // ==========================================
+            var tenMinuteMethod = AccessTools.Method(
+                typeof(FarmAnimal),
+                "updatePerTenMinutes",
+                new[]
+                {
+                    typeof(int),
+                    typeof(GameLocation)
+                }
+            );
+
+            if (tenMinuteMethod == null)
+            {
+                Monitor.Log(
+                    "FarmAnimal.updatePerTenMinutes was not found.",
+                    LogLevel.Warn
+                );
+            }
+            else
+            {
+                HarmonyInstance!.Patch(
+                    tenMinuteMethod,
+                    prefix: new HarmonyMethod(
+                        typeof(FarmAnimalUpdateOptimizationEngine),
+                        nameof(FarmAnimalUpdateOptimizationEngine.PrefixTenMinuteUpdate)
+                    )
+                );
+
+                Monitor.Log(
+                    "FarmAnimal ten-minute update patch installed.",
                     LogLevel.Info
                 );
             }
