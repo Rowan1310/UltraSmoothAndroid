@@ -1,20 +1,22 @@
 
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using HarmonyLib;
-using Microsoft.Xna.Framework.Graphics;
 using StardewValley;
 using StardewValley.Inventories;
 using StardewValley.Menus;
 
 namespace UltraSmoothAndroid;
 
-/// <summary>
-/// Reuses one material-container snapshot while CraftingPage draws its recipe grid.
-/// The snapshot is discarded immediately after the draw call.
-/// </summary>
 internal static class WorkbenchCraftingCacheEngine
 {
+    private static readonly FieldInfo? MaterialContainersField =
+        AccessTools.Field(
+            typeof(CraftingPage),
+            "_materialContainers"
+        );
+
     private static CraftingPage? _activePage;
     private static List<Item>? _cachedContents;
 
@@ -22,16 +24,20 @@ internal static class WorkbenchCraftingCacheEngine
     {
         Clear();
 
-        // Regular crafting has no material containers.
-        // Leave vanilla behavior untouched.
-        if (__instance._materialContainers is null)
+        if (MaterialContainersField == null)
+            return;
+
+        object? rawContainers =
+            MaterialContainersField.GetValue(__instance);
+
+        if (rawContainers is not IEnumerable<IInventory> containers)
             return;
 
         var snapshot = new List<Item>();
 
-        foreach (IInventory container in __instance._materialContainers)
+        foreach (IInventory container in containers)
         {
-            if (container is not null)
+            if (container != null)
                 snapshot.AddRange(container);
         }
 
@@ -60,7 +66,7 @@ internal static class WorkbenchCraftingCacheEngine
         ref IList<Item>? __result)
     {
         if (!ReferenceEquals(_activePage, __instance) ||
-            _cachedContents is null)
+            _cachedContents == null)
         {
             return true;
         }
