@@ -415,6 +415,42 @@ public class ModEntry : Mod
                     LogLevel.Info
                 );
             }
+
+            // ==========================================
+            // 4. ANIMAL BEHAVIORS / AI
+            // ==========================================
+            var behaviorsMethod = AccessTools.Method(
+                typeof(FarmAnimal),
+                "behaviors",
+                new[]
+                {
+                    typeof(GameTime),
+                    typeof(GameLocation)
+                }
+            );
+
+            if (behaviorsMethod == null)
+            {
+                Monitor.Log(
+                    "FarmAnimal.behaviors was not found.",
+                    LogLevel.Warn
+                );
+            }
+            else
+            {
+                HarmonyInstance!.Patch(
+                    behaviorsMethod,
+                    prefix: new HarmonyMethod(
+                        typeof(FarmAnimalUpdateOptimizationEngine),
+                        nameof(FarmAnimalUpdateOptimizationEngine.PrefixBehaviors)
+                    )
+                );
+
+                Monitor.Log(
+                    "FarmAnimal behaviors optimization patch installed.",
+                    LogLevel.Info
+                );
+            }
         }
         catch (Exception ex)
         {
