@@ -2,11 +2,10 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
-using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
 using StardewValley;
-using StardewValley.Buildings;
+using StardewValley.Locations;
 
 namespace UltraSmoothAndroid;
 
@@ -39,7 +38,7 @@ public class ModEntry : Mod
         InstallMachineDataCachePatch();
         InstallMachineTimePassCachePatch();
         InstallFarmAnimalRenderPatch();
-        InstallFarmAnimalUpdateOptimizationPatch();
+        InstallFarmAnimalSleepPatch();
 
         helper.Events.GameLoop.SaveLoaded += (_, _) =>
         {
@@ -97,7 +96,7 @@ public class ModEntry : Mod
             "MachineTimePassCache: enabled. " +
             $"FarmAnimalOffscreenCulling: {Config.EnableFarmAnimalOffscreenCulling}. " +
             $"CullingMargin: {Config.FarmAnimalCullingMargin}px. " +
-            $"FarmAnimalUpdateOptimization: {Config.EnableFarmAnimalUpdateOptimization}.",
+            $"FarmAnimalSleepOptimization: {Config.EnableFarmAnimalUpdateOptimization}.",
             LogLevel.Info
         );
     }
@@ -300,24 +299,26 @@ public class ModEntry : Mod
         }
     }
 
-    private void InstallFarmAnimalUpdateOptimizationPatch()
+    private void InstallFarmAnimalSleepPatch()
     {
         if (!Config.EnableFarmAnimalUpdateOptimization)
+        {
+            Monitor.Log(
+                "Farm animal sleep optimization is disabled.",
+                LogLevel.Info
+            );
             return;
+        }
 
         try
         {
             // ==========================================
-            // 1. UPDATE CURRENT LOCATION
+            // 1. CURRENT LOCATION UPDATE
             // ==========================================
+
             var currentMethod = AccessTools.Method(
                 typeof(FarmAnimal),
-                "updateWhenCurrentLocation",
-                new[]
-                {
-                    typeof(GameTime),
-                    typeof(GameLocation)
-                }
+                "updateWhenCurrentLocation"
             );
 
             if (currentMethod == null)
@@ -338,23 +339,18 @@ public class ModEntry : Mod
                 );
 
                 Monitor.Log(
-                    "FarmAnimal current-location update patch installed.",
+                    "Farm animal current-location sleep patch installed.",
                     LogLevel.Info
                 );
             }
 
             // ==========================================
-            // 2. UPDATE NOT CURRENT LOCATION
+            // 2. NOT CURRENT LOCATION UPDATE
             // ==========================================
+
             var notCurrentMethod = AccessTools.Method(
                 typeof(FarmAnimal),
-                "updateWhenNotCurrentLocation",
-                new[]
-                {
-                    typeof(Building),
-                    typeof(GameTime),
-                    typeof(GameLocation)
-                }
+                "updateWhenNotCurrentLocation"
             );
 
             if (notCurrentMethod == null)
@@ -375,58 +371,18 @@ public class ModEntry : Mod
                 );
 
                 Monitor.Log(
-                    "FarmAnimal non-current-location update patch installed.",
+                    "Farm animal non-current-location sleep patch installed.",
                     LogLevel.Info
                 );
             }
 
             // ==========================================
-            // 3. UPDATE PER TEN MINUTES
+            // 3. ANIMAL BEHAVIORS
             // ==========================================
-            var tenMinuteMethod = AccessTools.Method(
-                typeof(FarmAnimal),
-                "updatePerTenMinutes",
-                new[]
-                {
-                    typeof(int),
-                    typeof(GameLocation)
-                }
-            );
 
-            if (tenMinuteMethod == null)
-            {
-                Monitor.Log(
-                    "FarmAnimal.updatePerTenMinutes was not found.",
-                    LogLevel.Warn
-                );
-            }
-            else
-            {
-                HarmonyInstance!.Patch(
-                    tenMinuteMethod,
-                    prefix: new HarmonyMethod(
-                        typeof(FarmAnimalUpdateOptimizationEngine),
-                        nameof(FarmAnimalUpdateOptimizationEngine.PrefixTenMinuteUpdate)
-                    )
-                );
-
-                Monitor.Log(
-                    "FarmAnimal ten-minute update patch installed.",
-                    LogLevel.Info
-                );
-            }
-
-            // ==========================================
-            // 4. ANIMAL BEHAVIORS / AI
-            // ==========================================
             var behaviorsMethod = AccessTools.Method(
                 typeof(FarmAnimal),
-                "behaviors",
-                new[]
-                {
-                    typeof(GameTime),
-                    typeof(GameLocation)
-                }
+                "behaviors"
             );
 
             if (behaviorsMethod == null)
@@ -447,7 +403,7 @@ public class ModEntry : Mod
                 );
 
                 Monitor.Log(
-                    "FarmAnimal behaviors optimization patch installed.",
+                    "Farm animal behavior sleep patch installed.",
                     LogLevel.Info
                 );
             }
@@ -455,7 +411,7 @@ public class ModEntry : Mod
         catch (Exception ex)
         {
             Monitor.Log(
-                $"Farm animal update optimization failed: {ex}",
+                $"Farm animal sleep optimization failed: {ex}",
                 LogLevel.Error
             );
         }
