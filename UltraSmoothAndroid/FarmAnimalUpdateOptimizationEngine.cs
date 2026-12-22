@@ -25,7 +25,7 @@ internal static class FarmAnimalUpdateOptimizationEngine
         if (home == null)
             return true;
 
-        // Optimasi hanya berlaku untuk kandang yang berada di Farm.
+        // Hanya kandang yang berada di Farm.
         if (home.GetParentLocation() is not Farm)
             return true;
 
@@ -34,24 +34,23 @@ internal static class FarmAnimalUpdateOptimizationEngine
         if (playerLocation == null)
             return true;
 
-        // Farm, FarmHouse, dan interior bangunan di Farm.
+        // Pastikan player masih berada di area Farm.
         bool playerOnFarm =
             playerLocation is Farm ||
             playerLocation is FarmHouse ||
             playerLocation.ParentBuilding?.GetParentLocation() is Farm;
 
-        // Di luar area Farm: jangan membatasi update vanilla.
+        // Di luar Farm: jalankan vanilla.
         if (!playerOnFarm)
             return true;
 
         // PRIORITAS PINTU:
-        // Jika pintu terbuka, update selalu berjalan.
+        // Pintu terbuka = update selalu aktif.
         if (home.animalDoorOpen.Value)
             return true;
 
         // PRIORITAS PLAYER:
-        // Jika pintu tertutup, update hanya berjalan
-        // ketika player berada di dalam kandang hewan tersebut.
+        // Pintu tertutup = aktif hanya di kandang hewan tersebut.
         if (playerLocation == home.GetIndoors())
             return true;
 
@@ -59,7 +58,6 @@ internal static class FarmAnimalUpdateOptimizationEngine
         return false;
     }
 
-    // Hewan berada di lokasi aktif.
     internal static bool PrefixCurrentLocation(
         FarmAnimal __instance,
         ref bool __result)
@@ -71,18 +69,27 @@ internal static class FarmAnimalUpdateOptimizationEngine
         return false;
     }
 
-    // Hewan berada di lokasi nonaktif.
     internal static bool PrefixNotCurrentLocation(
         FarmAnimal __instance)
     {
         return ShouldRun(__instance);
     }
 
-    // Update setiap sepuluh menit waktu game.
-    // Menggunakan aturan yang sama persis.
     internal static bool PrefixTenMinuteUpdate(
         FarmAnimal __instance)
     {
         return ShouldRun(__instance);
+    }
+
+    // AI dan perilaku internal hewan.
+    internal static bool PrefixBehaviors(
+        FarmAnimal __instance,
+        ref bool __result)
+    {
+        if (ShouldRun(__instance))
+            return true;
+
+        __result = false;
+        return false;
     }
 }
