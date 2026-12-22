@@ -1,13 +1,12 @@
 
-using Microsoft.Xna.Framework;
 using StardewValley;
 using StardewValley.Buildings;
 
 namespace UltraSmoothAndroid;
 
 /// <summary>
-/// Rendering-only culling for farm buildings.
-/// Building updates and gameplay logic remain untouched.
+/// Rendering-only optimization for farm buildings.
+/// Does not skip building updates or gameplay logic.
 /// </summary>
 internal static class FarmBuildingRenderOptimizationEngine
 {
@@ -17,7 +16,7 @@ internal static class FarmBuildingRenderOptimizationEngine
     internal static void Configure(bool enabled, int margin)
     {
         Enabled = enabled;
-        Margin = System.Math.Clamp(margin, 128, 768);
+        Margin = System.Math.Clamp(margin, 64, 1024);
     }
 
     internal static bool BuildingDrawPrefix(Building __instance)
@@ -28,30 +27,26 @@ internal static class FarmBuildingRenderOptimizationEngine
         if (Game1.currentLocation is not Farm)
             return true;
 
-        // Jangan culling bangunan yang sedang bergerak
-        // atau masih dalam proses pembangunan.
-        if (__instance.isMoving
-            || (int)__instance.daysOfConstructionLeft > 0
-            || (int)__instance.newConstructionTimer > 0)
-        {
+        // Never cull buildings while they are moving.
+        if (__instance.isMoving)
             return true;
-        }
 
-        int halfExtent = System.Math.Max(
-            (int)__instance.tilesWide,
-            (int)__instance.tilesHigh
-        ) * 64 / 2;
+        // Preserve normal rendering during construction.
+        if (__instance.daysOfConstructionLeft > 0)
+            return true;
 
-        int effectiveMargin = Margin + halfExtent;
+        int width = System.Math.Max(1, __instance.tilesWide);
+        int height = System.Math.Max(1, __instance.tilesHigh);
 
-        Vector2 centerTile = new Vector2(
-            (int)__instance.tileX + (int)__instance.tilesWide / 2f,
-            (int)__instance.tileY + (int)__instance.tilesHigh / 2f
-        );
+        int centerX = __instance.tileX.Value + width / 2;
+        int centerY = __instance.tileY.Value + height / 2;
+
+        int buildingMargin = Margin
+            + System.Math.Max(width, height) * 64;
 
         return Utility.isOnScreen(
-            centerTile,
-            effectiveMargin,
+            new Microsoft.Xna.Framework.Point(centerX, centerY),
+            buildingMargin,
             Game1.currentLocation
         );
     }
