@@ -31,6 +31,7 @@ public class ModEntry : Mod
         InstallFarmBuildingRenderPatch();
         InstallFarmAnimalSleepPatch();
         InstallFarmCameraSmoothingPatch();
+        InstallWorkbenchCraftingCachePatch();
 
         helper.Events.GameLoop.GameLaunched += OnGameLaunched;
 
@@ -96,7 +97,8 @@ public class ModEntry : Mod
             $"BuildingCullingMargin: {Config.FarmBuildingCullingMargin}px. " +
             $"FarmAnimalSleepOptimization: {Config.EnableFarmAnimalUpdateOptimization}. " +
             $"FarmCameraSmoothing: {Config.EnableFarmCameraSmoothing}. " +
-            $"CameraSmoothingSpeed: {Config.FarmCameraSmoothingSpeed}.",
+            $"CameraSmoothingSpeed: {Config.FarmCameraSmoothingSpeed}. " +
+            "WorkbenchCraftingCache: enabled.",
             LogLevel.Info
         );
     }
@@ -683,6 +685,68 @@ public class ModEntry : Mod
         {
             Monitor.Log(
                 $"Farm animal sleep optimization failed: {ex}",
+                LogLevel.Error
+            );
+        }
+    }
+
+    private void InstallWorkbenchCraftingCachePatch()
+    {
+        try
+        {
+            var drawMethod = AccessTools.Method(
+                typeof(StardewValley.Menus.CraftingPage),
+                "draw",
+                new[] { typeof(SpriteBatch) }
+            );
+
+            var contentsMethod = AccessTools.Method(
+                typeof(StardewValley.Menus.CraftingPage),
+                "getContainerContents"
+            );
+
+            if (drawMethod == null || contentsMethod == null)
+            {
+                Monitor.Log(
+                    "CraftingPage draw/getContainerContents method was not found. Workbench crafting cache was not installed.",
+                    LogLevel.Warn
+                );
+                return;
+            }
+
+            HarmonyInstance!.Patch(
+                drawMethod,
+                prefix: new HarmonyMethod(
+                    typeof(WorkbenchCraftingCacheEngine),
+                    nameof(WorkbenchCraftingCacheEngine.DrawPrefix)
+                ),
+                postfix: new HarmonyMethod(
+                    typeof(WorkbenchCraftingCacheEngine),
+                    nameof(WorkbenchCraftingCacheEngine.DrawPostfix)
+                ),
+                finalizer: new HarmonyMethod(
+                    typeof(WorkbenchCraftingCacheEngine),
+                    nameof(WorkbenchCraftingCacheEngine.DrawFinalizer)
+                )
+            );
+
+            HarmonyInstance.Patch(
+                contentsMethod,
+                prefix: new HarmonyMethod(
+                    typeof(WorkbenchCraftingCacheEngine),
+                    nameof(WorkbenchCraftingCacheEngine.GetContainerContentsPrefix)
+                )
+            );
+
+            Monitor.Log(
+                "Workbench crafting per-draw inventory cache installed.",
+                LogLevel.Info
+            );
+        }
+        catch (Exception ex)
+        {
+            Monitor.Log(
+                $"Workbench crafting cache installation failed: {ex}",
                 LogLevel.Error
             );
         }
