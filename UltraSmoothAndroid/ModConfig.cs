@@ -17,6 +17,16 @@ internal class ModConfig
 
     public bool EnableFarmAnimalUpdateOptimization { get; set; } = true;
 
+    // Farm terrain feature rendering
+    public bool EnableFarmTerrainFeatureCulling { get; set; } = true;
+
+    public int FarmTerrainFeatureCullingMargin { get; set; } = 192;
+
+    // Large terrain features and resource clumps
+    public bool EnableFarmLargeClutterCulling { get; set; } = true;
+
+    public int FarmLargeClutterCullingMargin { get; set; } = 320;
+
     // Farm camera
     public bool EnableFarmCameraSmoothing { get; set; } = true;
 
