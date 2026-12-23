@@ -1,6 +1,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Reflection;
 using HarmonyLib;
 using StardewModdingAPI;
@@ -12,6 +13,8 @@ namespace UltraSmoothAndroid;
 
 internal static class WorkbenchCraftingCacheEngine
 {
+    private const int ReportEveryDrawCalls = 120;
+
     private static readonly FieldInfo? MaterialContainersField =
         AccessTools.Field(
             typeof(CraftingPage),
@@ -29,8 +32,11 @@ internal static class WorkbenchCraftingCacheEngine
     private static int _snapshotCount;
     private static int _lastContainerCount;
     private static int _lastItemCount;
+    private static long _snapshotTicksTotal;
+    private static long _snapshotTicksMax;
 
-    private static bool _firstDrawLogged;
+    private static bool _firstDrawCallbackLogged;
+    private static bool _firstContentsCallbackLogged;
     private static bool _fieldWarningLogged;
     private static bool _snapshotErrorLogged;
 
@@ -42,6 +48,17 @@ internal static class WorkbenchCraftingCacheEngine
     public static void DrawPrefix(CraftingPage __instance)
     {
         _drawCalls++;
+
+        if (!_firstDrawCallbackLogged)
+        {
+            _firstDrawCallbackLogged = true;
+
+            _monitor?.Log(
+                "DIAGNOSTIC: CraftingPage.draw prefix is executing. " +
+                $"MaterialContainersFieldFound={MaterialContainersField != null}.",
+                LogLevel.Info
+            );
+        }
 
         ClearActiveCache();
 
@@ -61,6 +78,8 @@ internal static class WorkbenchCraftingCacheEngine
             return;
         }
 
+        long snapshotStart = Stopwatch.GetTimestamp();
+
         try
         {
             object? rawContainers =
@@ -74,7 +93,7 @@ internal static class WorkbenchCraftingCacheEngine
 
                     _monitor?.Log(
                         "DIAGNOSTIC: _materialContainers exists, but its runtime value " +
-                        $"is not IEnumerable<IInventory>. Runtime type: " +
+                        "is not IEnumerable<IInventory>. Runtime type: " +
                         $"{rawContainers?.GetType().FullName ?? "null"}",
                         LogLevel.Warn
                     );
@@ -103,16 +122,13 @@ internal static class WorkbenchCraftingCacheEngine
             _lastContainerCount = containerCount;
             _lastItemCount = snapshot.Count;
 
-            if (!_firstDrawLogged)
+            if (_snapshotCount == 1)
             {
-                _firstDrawLogged = true;
-
                 _monitor?.Log(
-                    "DIAGNOSTIC: Workbench draw reached. " +
+                    "DIAGNOSTIC: First workbench inventory snapshot succeeded. " +
                     $"FieldType={MaterialContainersField.FieldType.FullName}. " +
                     $"RuntimeType={rawContainers.GetType().FullName}. " +
-                    $"Containers={containerCount}. " +
-                    $"Items={snapshot.Count}.",
+                    $"Containers={containerCount}. Items={snapshot.Count}.",
                     LogLevel.Info
                 );
             }
@@ -130,6 +146,14 @@ internal static class WorkbenchCraftingCacheEngine
                     LogLevel.Error
                 );
             }
+        }
+        finally
+        {
+            long elapsedTicks = Stopwatch.GetTimestamp() - snapshotStart;
+            _snapshotTicksTotal += elapsedTicks;
+
+            if (elapsedTicks > _snapshotTicksMax)
+                _snapshotTicksMax = elapsedTicks;
         }
 
         LogStatisticsIfNeeded();
@@ -157,12 +181,21 @@ internal static class WorkbenchCraftingCacheEngine
     {
         _contentsCalls++;
 
+        if (!_firstContentsCallbackLogged)
+        {
+            _firstContentsCallbackLogged = true;
+
+            _monitor?.Log(
+                "DIAGNOSTIC: CraftingPage.getContainerContents prefix is executing.",
+                LogLevel.Info
+            );
+        }
+
         if (ReferenceEquals(_activePage, __instance) &&
             _cachedContents != null)
         {
             _cacheHits++;
             __result = _cachedContents;
-
             return false;
         }
 
@@ -178,8 +211,14 @@ internal static class WorkbenchCraftingCacheEngine
 
     private static void LogStatisticsIfNeeded()
     {
-        if (_drawCalls == 0 || _drawCalls % 300 != 0)
+        if (_drawCalls == 0 || _drawCalls % ReportEveryDrawCalls != 0)
             return;
+
+        double totalSnapshotMs =
+            _snapshotTicksTotal * 1000.0 / Stopwatch.Frequency;
+
+        double maxSnapshotMs =
+            _snapshotTicksMax * 1000.0 / Stopwatch.Frequency;
 
         _monitor?.Log(
             "Workbench cache diagnostics: " +
@@ -189,7 +228,9 @@ internal static class WorkbenchCraftingCacheEngine
             $"Bypasses={_bypasses}, " +
             $"Snapshots={_snapshotCount}, " +
             $"LastContainers={_lastContainerCount}, " +
-            $"LastItems={_lastItemCount}.",
+            $"LastItems={_lastItemCount}, " +
+            $"SnapshotTotalMs={totalSnapshotMs:0.000}, " +
+            $"SnapshotMaxMs={maxSnapshotMs:0.000}.",
             LogLevel.Info
         );
     }
