@@ -25,11 +25,9 @@ internal static class FarmAnimalUpdateOptimizationEngine
         if (home == null)
             return false;
 
-        // Hanya kandang yang berada di Farm.
         if (home.GetParentLocation() is not Farm)
             return false;
 
-        // Jangan membekukan animal yang sedang berada di luar kandang.
         if (!animal.IsHome)
             return false;
 
@@ -44,39 +42,27 @@ internal static class FarmAnimalUpdateOptimizationEngine
             playerLocation is FarmHouse ||
             playerLocation.ParentBuilding?.GetParentLocation() is Farm;
 
-        // Di luar area Farm: vanilla tetap berjalan.
         if (!playerOnFarm)
             return false;
 
-        // PRIORITAS PINTU:
-        // Pintu terbuka = update normal.
         if (home.animalDoorOpen.Value)
             return false;
 
-        // PRIORITAS PLAYER:
-        // Pintu tertutup dan player berada di dalam
-        // kandang animal ini = update normal.
         if (playerLocation == home.GetIndoors())
             return false;
 
-        // Pintu tertutup dan player berada di luar kandang.
         return true;
     }
 
     private static void ForceSleep(FarmAnimal animal)
     {
-        // Hentikan gerakan.
         animal.Halt();
-
-        // Hentikan animasi berjalan.
         animal.Sprite.StopAnimation();
 
-        // Bersihkan gerakan khusus.
         animal.isSwimming.Value = false;
         animal.hopOffset = Vector2.Zero;
         animal.uniqueFrameAccumulator = -1;
 
-        // Gunakan frame tidur bawaan Stardew Valley.
         animal.Sprite.currentFrame =
             animal.buildingTypeILiveIn.Value.Contains("Coop")
                 ? 16
@@ -94,7 +80,6 @@ internal static class FarmAnimalUpdateOptimizationEngine
             return true;
 
         ForceSleep(__instance);
-
         __result = false;
         return false;
     }
@@ -117,8 +102,71 @@ internal static class FarmAnimalUpdateOptimizationEngine
             return true;
 
         ForceSleep(__instance);
-
         __result = false;
+        return false;
+    }
+
+    internal static bool PrefixPerTenMinutes(
+        FarmAnimal __instance)
+    {
+        if (!ShouldForceSleep(__instance))
+            return true;
+
+        ForceSleep(__instance);
+        return false;
+    }
+
+    internal static bool PrefixRandomMovements(
+        FarmAnimal __instance)
+    {
+        if (!ShouldForceSleep(__instance))
+            return true;
+
+        ForceSleep(__instance);
+        return false;
+    }
+
+    internal static bool PrefixMovePosition(
+        FarmAnimal __instance)
+    {
+        if (!ShouldForceSleep(__instance))
+            return true;
+
+        ForceSleep(__instance);
+        return false;
+    }
+
+    internal static bool PrefixHandleCollision(
+        FarmAnimal __instance,
+        ref bool __result)
+    {
+        if (!ShouldForceSleep(__instance))
+            return true;
+
+        ForceSleep(__instance);
+
+        // Menandakan collision sudah ditangani.
+        __result = true;
+        return false;
+    }
+
+    internal static bool PrefixHandleHop(
+        FarmAnimal __instance)
+    {
+        if (!ShouldForceSleep(__instance))
+            return true;
+
+        ForceSleep(__instance);
+        return false;
+    }
+
+    internal static bool PrefixGetNewFollowPosition(
+        FarmAnimal __instance)
+    {
+        if (!ShouldForceSleep(__instance))
+            return true;
+
+        ForceSleep(__instance);
         return false;
     }
 }
