@@ -27,11 +27,12 @@ public class ModEntry : Mod
         InstallContextTagCachePatch();
         InstallMachineDataCachePatch();
         InstallMachineTimePassCachePatch();
+
         InstallFarmAnimalRenderPatch();
         InstallFarmBuildingRenderPatch();
+
         InstallFarmAnimalSleepPatch();
         InstallFarmCameraSmoothingPatch();
-        InstallWorkbenchCraftingCachePatch();
 
         helper.Events.GameLoop.GameLaunched += OnGameLaunched;
 
@@ -99,8 +100,7 @@ public class ModEntry : Mod
             $"FarmCameraSmoothing: {Config.EnableFarmCameraSmoothing}. " +
             $"FarmCameraSpeed: {Config.FarmCameraSmoothingSpeed}. " +
             $"OtherMapsCameraSmoothing: {Config.EnableOtherMapsCameraSmoothing}. " +
-            $"OtherMapsCameraSpeed: {Config.OtherMapsCameraSmoothingSpeed}. " +
-            "WorkbenchCraftingCache: enabled.",
+            $"OtherMapsCameraSpeed: {Config.OtherMapsCameraSmoothingSpeed}.",
             LogLevel.Info
         );
     }
@@ -633,160 +633,125 @@ public class ModEntry : Mod
             return;
         }
 
-        try
-        {
-            var currentMethod = AccessTools.Method(
-                typeof(FarmAnimal),
-                "updateWhenCurrentLocation"
-            );
-
-            if (currentMethod == null)
+        InstallAnimalPrefix(
+            "updateWhenCurrentLocation",
+            new[]
             {
-                Monitor.Log(
-                    "FarmAnimal.updateWhenCurrentLocation was not found.",
-                    LogLevel.Warn
-                );
-            }
-            else
+                typeof(GameTime),
+                typeof(GameLocation)
+            },
+            nameof(FarmAnimalUpdateOptimizationEngine.PrefixCurrentLocation)
+        );
+
+        InstallAnimalPrefix(
+            "updateWhenNotCurrentLocation",
+            new[]
             {
-                HarmonyInstance!.Patch(
-                    currentMethod,
-                    prefix: new HarmonyMethod(
-                        typeof(FarmAnimalUpdateOptimizationEngine),
-                        nameof(FarmAnimalUpdateOptimizationEngine.PrefixCurrentLocation)
-                    )
-                );
+                typeof(Building),
+                typeof(GameTime),
+                typeof(GameLocation)
+            },
+            nameof(FarmAnimalUpdateOptimizationEngine.PrefixNotCurrentLocation)
+        );
 
-                Monitor.Log(
-                    "Farm animal current-location sleep patch installed.",
-                    LogLevel.Info
-                );
-            }
-
-            var notCurrentMethod = AccessTools.Method(
-                typeof(FarmAnimal),
-                "updateWhenNotCurrentLocation"
-            );
-
-            if (notCurrentMethod == null)
+        InstallAnimalPrefix(
+            "behaviors",
+            new[]
             {
-                Monitor.Log(
-                    "FarmAnimal.updateWhenNotCurrentLocation was not found.",
-                    LogLevel.Warn
-                );
-            }
-            else
+                typeof(GameTime),
+                typeof(GameLocation)
+            },
+            nameof(FarmAnimalUpdateOptimizationEngine.PrefixBehaviors)
+        );
+
+        InstallAnimalPrefix(
+            "updatePerTenMinutes",
+            new[]
             {
-                HarmonyInstance!.Patch(
-                    notCurrentMethod,
-                    prefix: new HarmonyMethod(
-                        typeof(FarmAnimalUpdateOptimizationEngine),
-                        nameof(FarmAnimalUpdateOptimizationEngine.PrefixNotCurrentLocation)
-                    )
-                );
+                typeof(int),
+                typeof(GameLocation)
+            },
+            nameof(FarmAnimalUpdateOptimizationEngine.PrefixPerTenMinutes)
+        );
 
-                Monitor.Log(
-                    "Farm animal non-current-location sleep patch installed.",
-                    LogLevel.Info
-                );
-            }
+        InstallAnimalPrefix(
+            "UpdateRandomMovements",
+            Type.EmptyTypes,
+            nameof(FarmAnimalUpdateOptimizationEngine.PrefixRandomMovements)
+        );
 
-            var behaviorsMethod = AccessTools.Method(
-                typeof(FarmAnimal),
-                "behaviors"
-            );
-
-            if (behaviorsMethod == null)
+        InstallAnimalPrefix(
+            "MovePosition",
+            new[]
             {
-                Monitor.Log(
-                    "FarmAnimal.behaviors was not found.",
-                    LogLevel.Warn
-                );
-            }
-            else
-            {
-                HarmonyInstance!.Patch(
-                    behaviorsMethod,
-                    prefix: new HarmonyMethod(
-                        typeof(FarmAnimalUpdateOptimizationEngine),
-                        nameof(FarmAnimalUpdateOptimizationEngine.PrefixBehaviors)
-                    )
-                );
+                typeof(GameTime),
+                typeof(xTile.Dimensions.Rectangle),
+                typeof(GameLocation)
+            },
+            nameof(FarmAnimalUpdateOptimizationEngine.PrefixMovePosition)
+        );
 
-                Monitor.Log(
-                    "Farm animal behavior sleep patch installed.",
-                    LogLevel.Info
-                );
-            }
-        }
-        catch (Exception ex)
-        {
-            Monitor.Log(
-                $"Farm animal sleep optimization failed: {ex}",
-                LogLevel.Error
-            );
-        }
+        InstallAnimalPrefix(
+            "HandleCollision",
+            new[]
+            {
+                typeof(Microsoft.Xna.Framework.Rectangle)
+            },
+            nameof(FarmAnimalUpdateOptimizationEngine.PrefixHandleCollision)
+        );
+
+        InstallAnimalPrefix(
+            "HandleHop",
+            Type.EmptyTypes,
+            nameof(FarmAnimalUpdateOptimizationEngine.PrefixHandleHop)
+        );
+
+        InstallAnimalPrefix(
+            "GetNewFollowPosition",
+            Type.EmptyTypes,
+            nameof(FarmAnimalUpdateOptimizationEngine.PrefixGetNewFollowPosition)
+        );
     }
 
-    private void InstallWorkbenchCraftingCachePatch()
+    private void InstallAnimalPrefix(
+        string methodName,
+        Type[] parameterTypes,
+        string prefixName)
     {
         try
         {
-            WorkbenchCraftingCacheEngine.Configure(Monitor);
-
-            var drawMethod = AccessTools.Method(
-                typeof(StardewValley.Menus.CraftingPage),
-                "draw",
-                new[] { typeof(SpriteBatch) }
+            var targetMethod = AccessTools.Method(
+                typeof(FarmAnimal),
+                methodName,
+                parameterTypes
             );
 
-            var contentsMethod = AccessTools.Method(
-                typeof(StardewValley.Menus.CraftingPage),
-                "getContainerContents"
-            );
-
-            if (drawMethod == null || contentsMethod == null)
+            if (targetMethod == null)
             {
                 Monitor.Log(
-                    "CraftingPage draw/getContainerContents method was not found. Workbench crafting cache was not installed.",
+                    $"FarmAnimal.{methodName} was not found.",
                     LogLevel.Warn
                 );
                 return;
             }
 
             HarmonyInstance!.Patch(
-                drawMethod,
+                targetMethod,
                 prefix: new HarmonyMethod(
-                    typeof(WorkbenchCraftingCacheEngine),
-                    nameof(WorkbenchCraftingCacheEngine.DrawPrefix)
-                ),
-                postfix: new HarmonyMethod(
-                    typeof(WorkbenchCraftingCacheEngine),
-                    nameof(WorkbenchCraftingCacheEngine.DrawPostfix)
-                ),
-                finalizer: new HarmonyMethod(
-                    typeof(WorkbenchCraftingCacheEngine),
-                    nameof(WorkbenchCraftingCacheEngine.DrawFinalizer)
-                )
-            );
-
-            HarmonyInstance.Patch(
-                contentsMethod,
-                prefix: new HarmonyMethod(
-                    typeof(WorkbenchCraftingCacheEngine),
-                    nameof(WorkbenchCraftingCacheEngine.GetContainerContentsPrefix)
+                    typeof(FarmAnimalUpdateOptimizationEngine),
+                    prefixName
                 )
             );
 
             Monitor.Log(
-                "Workbench crafting per-draw inventory cache installed.",
+                $"FarmAnimal.{methodName} optimization installed.",
                 LogLevel.Info
             );
         }
         catch (Exception ex)
         {
             Monitor.Log(
-                $"Workbench crafting cache installation failed: {ex}",
+                $"Failed to install FarmAnimal.{methodName}: {ex}",
                 LogLevel.Error
             );
         }
