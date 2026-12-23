@@ -17,8 +17,13 @@ internal class ModConfig
 
     public bool EnableFarmAnimalUpdateOptimization { get; set; } = true;
 
-    // Farm camera smoothing
+    // Farm camera
     public bool EnableFarmCameraSmoothing { get; set; } = true;
 
     public float FarmCameraSmoothingSpeed { get; set; } = 8f;
+
+    // Other maps camera
+    public bool EnableOtherMapsCameraSmoothing { get; set; } = true;
+
+    public float OtherMapsCameraSmoothingSpeed { get; set; } = 8f;
 }
