@@ -13,6 +13,9 @@ namespace UltraSmoothAndroid;
 /// </summary>
 internal static class FarmCameraSmoothingEngine
 {
+    // 1.5 tiles: compensation for the left toolbar.
+    private const int LeftToolbarCompensation = 96;
+
     private static bool FarmEnabled = true;
     private static bool OtherMapsEnabled = true;
 
@@ -92,7 +95,7 @@ internal static class FarmCameraSmoothingEngine
             return;
         }
 
-        // Keep vanilla camera behavior during events,
+        // Preserve vanilla camera behavior during events,
         // minigames, and warping.
         if (Game1.eventUp ||
             Game1.currentMinigame != null ||
@@ -111,16 +114,19 @@ internal static class FarmCameraSmoothingEngine
         float targetX = __1.X - viewportWidth / 2f;
         float targetY = __1.Y - viewportHeight / 2f;
 
-        // Clamp camera to current map boundaries.
+        // Compensate for the toolbar covering the left edge.
+        // The correction is applied only at the left map boundary.
         if (mapWidth <= viewportWidth)
         {
-            targetX = (mapWidth - viewportWidth) / 2f;
+            targetX =
+                (mapWidth - viewportWidth) / 2f
+                - LeftToolbarCompensation / 2f;
         }
         else
         {
             targetX = Math.Clamp(
                 targetX,
-                0f,
+                -LeftToolbarCompensation,
                 mapWidth - viewportWidth
             );
         }
