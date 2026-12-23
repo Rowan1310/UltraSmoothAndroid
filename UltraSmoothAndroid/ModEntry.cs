@@ -30,6 +30,7 @@ public class ModEntry : Mod
 
         InstallFarmAnimalRenderPatch();
         InstallFarmBuildingRenderPatch();
+        InstallFarmTerrainFeatureCullingPatches();
 
         InstallFarmAnimalSleepPatch();
         InstallFarmCameraSmoothingPatch();
@@ -96,6 +97,10 @@ public class ModEntry : Mod
             $"AnimalCullingMargin: {Config.FarmAnimalCullingMargin}px. " +
             $"FarmBuildingOffscreenCulling: {Config.EnableFarmBuildingOffscreenCulling}. " +
             $"BuildingCullingMargin: {Config.FarmBuildingCullingMargin}px. " +
+            $"FarmTerrainFeatureCulling: {Config.EnableFarmTerrainFeatureCulling}. " +
+            $"TerrainFeatureMargin: {Config.FarmTerrainFeatureCullingMargin}px. " +
+            $"FarmLargeClutterCulling: {Config.EnableFarmLargeClutterCulling}. " +
+            $"LargeClutterMargin: {Config.FarmLargeClutterCullingMargin}px. " +
             $"FarmAnimalSleepOptimization: {Config.EnableFarmAnimalUpdateOptimization}. " +
             $"FarmCameraSmoothing: {Config.EnableFarmCameraSmoothing}. " +
             $"FarmCameraSpeed: {Config.FarmCameraSmoothingSpeed}. " +
@@ -120,6 +125,13 @@ public class ModEntry : Mod
         FarmBuildingRenderOptimizationEngine.Configure(
             Config.EnableFarmBuildingOffscreenCulling,
             Config.FarmBuildingCullingMargin
+        );
+
+        TerrainFeatureCullingEngine.Configure(
+            Config.EnableFarmTerrainFeatureCulling,
+            Config.FarmTerrainFeatureCullingMargin,
+            Config.EnableFarmLargeClutterCulling,
+            Config.FarmLargeClutterCullingMargin
         );
 
         FarmAnimalUpdateOptimizationEngine.Configure(
@@ -260,6 +272,67 @@ public class ModEntry : Mod
                 min: 64,
                 max: 1024,
                 interval: 64
+            );
+
+            // Farm Terrain Feature Rendering
+            configMenu.AddSectionTitle(
+                ModManifest,
+                () => "Farm Terrain Feature Rendering"
+            );
+
+            configMenu.AddBoolOption(
+                ModManifest,
+                () => Config.EnableFarmTerrainFeatureCulling,
+                value =>
+                {
+                    Config.EnableFarmTerrainFeatureCulling = value;
+                    ApplyConfig();
+                },
+                () => "Enable Terrain Feature Culling",
+                () => "Skip drawing off-screen farm terrain features."
+            );
+
+            configMenu.AddNumberOption(
+                ModManifest,
+                () => Config.FarmTerrainFeatureCullingMargin,
+                value =>
+                {
+                    Config.FarmTerrainFeatureCullingMargin = value;
+                    ApplyConfig();
+                },
+                () => "Terrain Feature Culling Margin",
+                () => "Extra screen margin for ordinary terrain features.",
+                min: 64,
+                max: 512,
+                interval: 32
+            );
+
+            // Farm Large Clutter Rendering
+            configMenu.AddBoolOption(
+                ModManifest,
+                () => Config.EnableFarmLargeClutterCulling,
+                value =>
+                {
+                    Config.EnableFarmLargeClutterCulling = value;
+                    ApplyConfig();
+                },
+                () => "Enable Large Clutter Culling",
+                () => "Skip drawing off-screen large terrain features and resource clumps."
+            );
+
+            configMenu.AddNumberOption(
+                ModManifest,
+                () => Config.FarmLargeClutterCullingMargin,
+                value =>
+                {
+                    Config.FarmLargeClutterCullingMargin = value;
+                    ApplyConfig();
+                },
+                () => "Large Clutter Culling Margin",
+                () => "Extra screen margin for large terrain features and resource clumps.",
+                min: 128,
+                max: 768,
+                interval: 32
             );
 
             // Farm Animal Update
@@ -617,6 +690,33 @@ public class ModEntry : Mod
         {
             Monitor.Log(
                 $"Farm building rendering optimization failed: {ex}",
+                LogLevel.Error
+            );
+        }
+    }
+
+    private void InstallFarmTerrainFeatureCullingPatches()
+    {
+        try
+        {
+            int patchedCount =
+                TerrainFeatureCullingEngine.InstallPatches(
+                    HarmonyInstance!,
+                    Monitor
+                );
+
+            if (patchedCount <= 0)
+            {
+                Monitor.Log(
+                    "No TerrainFeature draw methods were patched.",
+                    LogLevel.Warn
+                );
+            }
+        }
+        catch (Exception ex)
+        {
+            Monitor.Log(
+                $"TerrainFeature culling installation failed: {ex}",
                 LogLevel.Error
             );
         }
