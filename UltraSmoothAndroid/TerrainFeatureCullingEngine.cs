@@ -44,9 +44,7 @@ internal static class TerrainFeatureCullingEngine
         LargeClutterMargin = Math.Max(0, largeClutterMargin);
     }
 
-    public static int InstallPatches(
-        Harmony harmony,
-        IMonitor monitor)
+    public static int InstallPatches(Harmony harmony, IMonitor monitor)
     {
         int patchedCount = 0;
 
@@ -58,8 +56,7 @@ internal static class TerrainFeatureCullingEngine
 
             try
             {
-                terrainTypes = gameAssembly
-                    .GetTypes()
+                terrainTypes = gameAssembly.GetTypes()
                     .Where(type =>
                         type != null &&
                         !type.IsAbstract &&
@@ -102,11 +99,12 @@ internal static class TerrainFeatureCullingEngine
                         modifiers: null
                     );
 
-                    if (drawMethod == null)
+                    if (drawMethod == null ||
+                        !drawMethod.IsVirtual ||
+                        drawMethod.IsAbstract)
+                    {
                         continue;
-
-                    if (!drawMethod.IsVirtual || drawMethod.IsAbstract)
-                        continue;
+                    }
 
                     harmony.Patch(
                         drawMethod,
@@ -183,7 +181,16 @@ internal static class TerrainFeatureCullingEngine
             if (bounds.Width <= 0 || bounds.Height <= 0)
                 return true;
 
-            XnaRectangle viewport = Game1.viewport;
+            // Game1.viewport uses xTile.Dimensions.Rectangle.
+            // Convert it explicitly to XNA Rectangle.
+            XTileRectangle gameViewport = Game1.viewport;
+
+            XnaRectangle viewport = new XnaRectangle(
+                gameViewport.X,
+                gameViewport.Y,
+                gameViewport.Width,
+                gameViewport.Height
+            );
 
             int margin = isLargeClutter
                 ? LargeClutterMargin
@@ -192,14 +199,17 @@ internal static class TerrainFeatureCullingEngine
             XnaRectangle expandedViewport = new XnaRectangle(
                 viewport.X - margin,
                 viewport.Y - margin,
-                viewport.Width + (margin * 2),
-                viewport.Height + (margin * 2)
+                viewport.Width + margin * 2,
+                viewport.Height + margin * 2
             );
 
+            // Return false only when the feature is safely outside
+            // the expanded viewport.
             return expandedViewport.Intersects(bounds);
         }
         catch
         {
+            // Fail open: preserve vanilla drawing if anything is uncertain.
             return true;
         }
     }
@@ -241,6 +251,7 @@ internal static class TerrainFeatureCullingEngine
         }
         catch
         {
+            // If forceDraw cannot be checked, do not cull.
             return true;
         }
     }
@@ -289,8 +300,12 @@ internal static class TerrainFeatureCullingEngine
 
     private static MethodInfo? GetRenderBoundsMethod(Type type)
     {
-        if (RenderBoundsMethods.TryGetValue(type, out MethodInfo? cached))
+        if (RenderBoundsMethods.TryGetValue(
+            type,
+            out MethodInfo? cached))
+        {
             return cached;
+        }
 
         MethodInfo? method = AccessTools.Method(
             type,
@@ -305,8 +320,12 @@ internal static class TerrainFeatureCullingEngine
 
     private static MethodInfo? GetForceDrawMethod(Type type)
     {
-        if (ForceDrawMethods.TryGetValue(type, out MethodInfo? cached))
+        if (ForceDrawMethods.TryGetValue(
+            type,
+            out MethodInfo? cached))
+        {
             return cached;
+        }
 
         MethodInfo? method = AccessTools.Method(
             type,
