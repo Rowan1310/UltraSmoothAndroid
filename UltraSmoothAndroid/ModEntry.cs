@@ -32,6 +32,9 @@ public class ModEntry : Mod
         InstallFarmBuildingRenderPatch();
         InstallFarmTerrainFeatureCullingPatches();
 
+        InstallFarmObjectCullingPatch();
+        InstallFarmCropCullingPatch();
+
         InstallFarmAnimalSleepPatch();
         InstallFarmCameraSmoothingPatch();
 
@@ -101,6 +104,10 @@ public class ModEntry : Mod
             $"TerrainFeatureMargin: {Config.FarmTerrainFeatureCullingMargin}px. " +
             $"FarmLargeClutterCulling: {Config.EnableFarmLargeClutterCulling}. " +
             $"LargeClutterMargin: {Config.FarmLargeClutterCullingMargin}px. " +
+            $"FarmObjectCulling: {Config.EnableFarmObjectCulling}. " +
+            $"ObjectCullingMargin: {Config.FarmObjectCullingMargin}px. " +
+            $"FarmCropCulling: {Config.EnableFarmCropCulling}. " +
+            $"CropCullingMargin: {Config.FarmCropCullingMargin}px. " +
             $"FarmAnimalSleepOptimization: {Config.EnableFarmAnimalUpdateOptimization}. " +
             $"FarmCameraSmoothing: {Config.EnableFarmCameraSmoothing}. " +
             $"FarmCameraSpeed: {Config.FarmCameraSmoothingSpeed}. " +
@@ -132,6 +139,16 @@ public class ModEntry : Mod
             Config.FarmTerrainFeatureCullingMargin,
             Config.EnableFarmLargeClutterCulling,
             Config.FarmLargeClutterCullingMargin
+        );
+
+        ObjectCullingEngine.Configure(
+            Config.EnableFarmObjectCulling,
+            Config.FarmObjectCullingMargin
+        );
+
+        CropCullingEngine.Configure(
+            Config.EnableFarmCropCulling,
+            Config.FarmCropCullingMargin
         );
 
         FarmAnimalUpdateOptimizationEngine.Configure(
@@ -332,6 +349,72 @@ public class ModEntry : Mod
                 () => "Extra screen margin for large terrain features and resource clumps.",
                 min: 128,
                 max: 768,
+                interval: 32
+            );
+
+            // Farm Object Rendering
+            configMenu.AddSectionTitle(
+                ModManifest,
+                () => "Farm Object Rendering"
+            );
+
+            configMenu.AddBoolOption(
+                ModManifest,
+                () => Config.EnableFarmObjectCulling,
+                value =>
+                {
+                    Config.EnableFarmObjectCulling = value;
+                    ApplyConfig();
+                },
+                () => "Enable Object Culling",
+                () => "Skip drawing farm objects outside the expanded viewport."
+            );
+
+            configMenu.AddNumberOption(
+                ModManifest,
+                () => Config.FarmObjectCullingMargin,
+                value =>
+                {
+                    Config.FarmObjectCullingMargin = value;
+                    ApplyConfig();
+                },
+                () => "Object Culling Margin",
+                () => "Extra screen margin around objects before drawing is skipped.",
+                min: 64,
+                max: 768,
+                interval: 32
+            );
+
+            // Farm Crop Rendering
+            configMenu.AddSectionTitle(
+                ModManifest,
+                () => "Farm Crop Rendering"
+            );
+
+            configMenu.AddBoolOption(
+                ModManifest,
+                () => Config.EnableFarmCropCulling,
+                value =>
+                {
+                    Config.EnableFarmCropCulling = value;
+                    ApplyConfig();
+                },
+                () => "Enable Crop Culling",
+                () => "Skip drawing farm crops outside the expanded viewport."
+            );
+
+            configMenu.AddNumberOption(
+                ModManifest,
+                () => Config.FarmCropCullingMargin,
+                value =>
+                {
+                    Config.FarmCropCullingMargin = value;
+                    ApplyConfig();
+                },
+                () => "Crop Culling Margin",
+                () => "Extra screen margin around crops before drawing is skipped.",
+                min: 64,
+                max: 512,
                 interval: 32
             );
 
@@ -717,6 +800,58 @@ public class ModEntry : Mod
         {
             Monitor.Log(
                 $"TerrainFeature culling installation failed: {ex}",
+                LogLevel.Error
+            );
+        }
+    }
+
+    private void InstallFarmObjectCullingPatch()
+    {
+        try
+        {
+            int patchedCount = ObjectCullingEngine.InstallPatches(
+                HarmonyInstance!,
+                Monitor
+            );
+
+            if (patchedCount <= 0)
+            {
+                Monitor.Log(
+                    "No Object draw methods were patched.",
+                    LogLevel.Warn
+                );
+            }
+        }
+        catch (Exception ex)
+        {
+            Monitor.Log(
+                $"Object culling installation failed: {ex}",
+                LogLevel.Error
+            );
+        }
+    }
+
+    private void InstallFarmCropCullingPatch()
+    {
+        try
+        {
+            int patchedCount = CropCullingEngine.InstallPatches(
+                HarmonyInstance!,
+                Monitor
+            );
+
+            if (patchedCount <= 0)
+            {
+                Monitor.Log(
+                    "Crop draw method was not patched.",
+                    LogLevel.Warn
+                );
+            }
+        }
+        catch (Exception ex)
+        {
+            Monitor.Log(
+                $"Crop culling installation failed: {ex}",
                 LogLevel.Error
             );
         }
