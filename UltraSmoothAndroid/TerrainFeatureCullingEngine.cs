@@ -10,6 +10,8 @@ using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Locations;
 using StardewValley.TerrainFeatures;
+using XnaRectangle = Microsoft.Xna.Framework.Rectangle;
+using XTileRectangle = xTile.Dimensions.Rectangle;
 
 namespace UltraSmoothAndroid;
 
@@ -148,7 +150,6 @@ internal static class TerrainFeatureCullingEngine
             if (__instance == null)
                 return true;
 
-            // This optimization is restricted to the Farm map.
             if (Game1.currentLocation is not Farm)
                 return true;
 
@@ -168,44 +169,37 @@ internal static class TerrainFeatureCullingEngine
             if (!isLargeClutter && !EnableTerrainFeatureCulling)
                 return true;
 
-            // Objects which explicitly request forced drawing
-            // must always be drawn.
             if (ShouldForceDraw(__instance, instanceType))
                 return true;
 
             if (!TryGetRenderBounds(
                 __instance,
                 instanceType,
-                out Rectangle bounds))
+                out XnaRectangle bounds))
             {
-                // Unknown bounds: preserve vanilla drawing.
                 return true;
             }
 
             if (bounds.Width <= 0 || bounds.Height <= 0)
                 return true;
 
-            Rectangle viewport = Game1.viewport;
+            XnaRectangle viewport = Game1.viewport;
 
             int margin = isLargeClutter
                 ? LargeClutterMargin
                 : TerrainFeatureMargin;
 
-            Rectangle expandedViewport = new Rectangle(
+            XnaRectangle expandedViewport = new XnaRectangle(
                 viewport.X - margin,
                 viewport.Y - margin,
                 viewport.Width + (margin * 2),
                 viewport.Height + (margin * 2)
             );
 
-            // Keep vanilla drawing when the object intersects
-            // the expanded viewport.
             return expandedViewport.Intersects(bounds);
         }
         catch
         {
-            // Fail-safe: never suppress drawing when our
-            // visibility check encounters an unexpected error.
             return true;
         }
     }
@@ -247,8 +241,6 @@ internal static class TerrainFeatureCullingEngine
         }
         catch
         {
-            // If the forceDraw check fails, do not force the
-            // object to be culled.
             return true;
         }
     }
@@ -256,9 +248,9 @@ internal static class TerrainFeatureCullingEngine
     private static bool TryGetRenderBounds(
         object instance,
         Type instanceType,
-        out Rectangle bounds)
+        out XnaRectangle bounds)
     {
-        bounds = Rectangle.Empty;
+        bounds = XnaRectangle.Empty;
 
         try
         {
@@ -269,11 +261,25 @@ internal static class TerrainFeatureCullingEngine
 
             object? result = method.Invoke(instance, null);
 
-            if (result is not Rectangle rectangle)
-                return false;
+            if (result is XnaRectangle xnaBounds)
+            {
+                bounds = xnaBounds;
+                return true;
+            }
 
-            bounds = rectangle;
-            return true;
+            if (result is XTileRectangle tileBounds)
+            {
+                bounds = new XnaRectangle(
+                    tileBounds.X,
+                    tileBounds.Y,
+                    tileBounds.Width,
+                    tileBounds.Height
+                );
+
+                return true;
+            }
+
+            return false;
         }
         catch
         {
