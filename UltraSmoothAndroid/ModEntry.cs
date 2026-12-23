@@ -97,7 +97,9 @@ public class ModEntry : Mod
             $"BuildingCullingMargin: {Config.FarmBuildingCullingMargin}px. " +
             $"FarmAnimalSleepOptimization: {Config.EnableFarmAnimalUpdateOptimization}. " +
             $"FarmCameraSmoothing: {Config.EnableFarmCameraSmoothing}. " +
-            $"CameraSmoothingSpeed: {Config.FarmCameraSmoothingSpeed}. " +
+            $"FarmCameraSpeed: {Config.FarmCameraSmoothingSpeed}. " +
+            $"OtherMapsCameraSmoothing: {Config.EnableOtherMapsCameraSmoothing}. " +
+            $"OtherMapsCameraSpeed: {Config.OtherMapsCameraSmoothingSpeed}. " +
             "WorkbenchCraftingCache: enabled.",
             LogLevel.Info
         );
@@ -126,7 +128,9 @@ public class ModEntry : Mod
 
         FarmCameraSmoothingEngine.Configure(
             Config.EnableFarmCameraSmoothing,
-            Config.FarmCameraSmoothingSpeed
+            Config.FarmCameraSmoothingSpeed,
+            Config.EnableOtherMapsCameraSmoothing,
+            Config.OtherMapsCameraSmoothingSpeed
         );
     }
 
@@ -291,7 +295,7 @@ public class ModEntry : Mod
                     ApplyConfig();
                 },
                 () => "Enable Farm Camera Smoothing",
-                () => "Smooth camera movement independently from player movement on the Farm map."
+                () => "Smooth camera movement on the Farm map."
             );
 
             configMenu.AddNumberOption(
@@ -302,8 +306,42 @@ public class ModEntry : Mod
                     Config.FarmCameraSmoothingSpeed = value;
                     ApplyConfig();
                 },
-                () => "Camera Smoothing Speed",
-                () => "Higher values make the camera follow the target more quickly.",
+                () => "Farm Camera Smoothing Speed",
+                () => "Higher values make the camera follow the target faster.",
+                min: 2f,
+                max: 30f,
+                interval: 1f,
+                formatValue: value => value.ToString("0.0")
+            );
+
+            // Other Maps Camera Smoothing
+            configMenu.AddSectionTitle(
+                ModManifest,
+                () => "Other Maps Camera Smoothing"
+            );
+
+            configMenu.AddBoolOption(
+                ModManifest,
+                () => Config.EnableOtherMapsCameraSmoothing,
+                value =>
+                {
+                    Config.EnableOtherMapsCameraSmoothing = value;
+                    ApplyConfig();
+                },
+                () => "Enable Other Maps Camera Smoothing",
+                () => "Smooth camera movement on maps other than the Farm."
+            );
+
+            configMenu.AddNumberOption(
+                ModManifest,
+                () => Config.OtherMapsCameraSmoothingSpeed,
+                value =>
+                {
+                    Config.OtherMapsCameraSmoothingSpeed = value;
+                    ApplyConfig();
+                },
+                () => "Other Maps Camera Smoothing Speed",
+                () => "Higher values make the camera follow the target faster.",
                 min: 2f,
                 max: 30f,
                 interval: 1f,
@@ -694,7 +732,6 @@ public class ModEntry : Mod
     {
         try
         {
-            // Initialize Workbench diagnostic logging.
             WorkbenchCraftingCacheEngine.Configure(Monitor);
 
             var drawMethod = AccessTools.Method(
@@ -757,15 +794,6 @@ public class ModEntry : Mod
 
     private void InstallFarmCameraSmoothingPatch()
     {
-        if (!Config.EnableFarmCameraSmoothing)
-        {
-            Monitor.Log(
-                "Farm camera smoothing is disabled.",
-                LogLevel.Info
-            );
-            return;
-        }
-
         try
         {
             var targetMethod = AccessTools.Method(
@@ -800,14 +828,14 @@ public class ModEntry : Mod
             );
 
             Monitor.Log(
-                "Independent Farm camera smoothing installed.",
+                "Farm and other maps camera smoothing patch installed.",
                 LogLevel.Info
             );
         }
         catch (Exception ex)
         {
             Monitor.Log(
-                $"Farm camera smoothing installation failed: {ex}",
+                $"Camera smoothing installation failed: {ex}",
                 LogLevel.Error
             );
         }
