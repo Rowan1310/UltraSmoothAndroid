@@ -31,6 +31,8 @@ internal static class ObjectCullingEngine
 
     public static int InstallPatches(Harmony harmony, IMonitor monitor)
     {
+        CullingDiagnosticsEngine.Configure(monitor);
+
         int patched = 0;
 
         try
@@ -205,10 +207,16 @@ internal static class ObjectCullingEngine
             );
 
             XnaRectangle viewport = GetViewport();
-
             XnaRectangle expanded = Expand(viewport, Margin);
 
-            return expanded.Intersects(bounds);
+            bool visible = expanded.Intersects(bounds);
+
+            CullingDiagnosticsEngine.Record(
+                CullingCategory.Object,
+                visible
+            );
+
+            return visible;
         }
         catch
         {
