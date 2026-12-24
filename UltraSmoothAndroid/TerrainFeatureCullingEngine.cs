@@ -46,6 +46,8 @@ internal static class TerrainFeatureCullingEngine
 
     public static int InstallPatches(Harmony harmony, IMonitor monitor)
     {
+        CullingDiagnosticsEngine.Configure(monitor);
+
         int patchedCount = 0;
 
         try
@@ -205,7 +207,16 @@ internal static class TerrainFeatureCullingEngine
 
             // Return false only when the feature is safely outside
             // the expanded viewport.
-            return expandedViewport.Intersects(bounds);
+            bool visible = expandedViewport.Intersects(bounds);
+
+            CullingDiagnosticsEngine.Record(
+                isLargeClutter
+                    ? CullingCategory.LargeClutter
+                    : CullingCategory.TerrainFeature,
+                visible
+            );
+
+            return visible;
         }
         catch
         {
