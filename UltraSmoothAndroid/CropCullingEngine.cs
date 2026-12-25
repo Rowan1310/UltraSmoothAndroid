@@ -1,4 +1,3 @@
-
 using System;
 using System.Reflection;
 using HarmonyLib;
@@ -25,8 +24,6 @@ internal static class CropCullingEngine
 
     public static int InstallPatches(Harmony harmony, IMonitor monitor)
     {
-        CullingDiagnosticsEngine.Configure(monitor);
-
         try
         {
             MethodInfo? drawMethod = AccessTools.Method(
@@ -118,14 +115,7 @@ internal static class CropCullingEngine
             XnaRectangle viewport = GetViewport();
             XnaRectangle expanded = Expand(viewport, Margin);
 
-            bool visible = expanded.Intersects(bounds);
-
-            CullingDiagnosticsEngine.Record(
-                CullingCategory.Crop,
-                visible
-            );
-
-            return visible;
+            return expanded.Intersects(bounds);
         }
         catch
         {
