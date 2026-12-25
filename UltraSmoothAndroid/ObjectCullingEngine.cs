@@ -1,3 +1,4 @@
+
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -99,11 +100,6 @@ internal static class ObjectCullingEngine
                     ref patched
                 );
             }
-
-            monitor.Log(
-                $"Farm Object culling installed on {patched} draw methods.",
-                LogLevel.Info
-            );
         }
         catch (Exception ex)
         {
