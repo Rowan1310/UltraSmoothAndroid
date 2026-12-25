@@ -46,8 +46,6 @@ internal static class TerrainFeatureCullingEngine
 
     public static int InstallPatches(Harmony harmony, IMonitor monitor)
     {
-        CullingDiagnosticsEngine.Configure(monitor);
-
         int patchedCount = 0;
 
         try
@@ -126,11 +124,6 @@ internal static class TerrainFeatureCullingEngine
                     );
                 }
             }
-
-            monitor.Log(
-                $"TerrainFeature culling installed on {patchedCount} draw methods.",
-                LogLevel.Info
-            );
         }
         catch (Exception ex)
         {
@@ -183,8 +176,6 @@ internal static class TerrainFeatureCullingEngine
             if (bounds.Width <= 0 || bounds.Height <= 0)
                 return true;
 
-            // Game1.viewport uses xTile.Dimensions.Rectangle.
-            // Convert it explicitly to XNA Rectangle.
             XTileRectangle gameViewport = Game1.viewport;
 
             XnaRectangle viewport = new XnaRectangle(
@@ -205,18 +196,7 @@ internal static class TerrainFeatureCullingEngine
                 viewport.Height + margin * 2
             );
 
-            // Return false only when the feature is safely outside
-            // the expanded viewport.
-            bool visible = expandedViewport.Intersects(bounds);
-
-            CullingDiagnosticsEngine.Record(
-                isLargeClutter
-                    ? CullingCategory.LargeClutter
-                    : CullingCategory.TerrainFeature,
-                visible
-            );
-
-            return visible;
+            return expandedViewport.Intersects(bounds);
         }
         catch
         {
@@ -262,7 +242,6 @@ internal static class TerrainFeatureCullingEngine
         }
         catch
         {
-            // If forceDraw cannot be checked, do not cull.
             return true;
         }
     }
