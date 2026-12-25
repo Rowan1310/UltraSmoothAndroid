@@ -1,7 +1,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
 
 namespace UltraSmoothAndroid;
 
@@ -84,10 +83,6 @@ internal static class ContextTagCacheEngine
     private static int MaxEntries = 4096;
     private static int EntryCount;
 
-    private static long Hits;
-    private static long Misses;
-    private static long Bypasses;
-
     public static void Configure(bool enabled, int maxEntries)
     {
         Enabled = enabled;
@@ -109,12 +104,9 @@ internal static class ContextTagCacheEngine
         int requiredCount = requiredTags.Count;
         int actualCount = actualTags.Count;
 
-        // Permintaan sederhana lebih murah dikerjakan langsung oleh Stardew.
-        // Hindari biaya hashing dan validasi cache untuk kasus ini.
         if (requiredCount < MinimumRequiredTagsForCache
             || actualCount > MaximumActualTagsForCache)
         {
-            Interlocked.Increment(ref Bypasses);
             return true;
         }
 
@@ -129,14 +121,11 @@ internal static class ContextTagCacheEngine
                     if (!Matches(entry, requiredTags, actualTags))
                         continue;
 
-                    Interlocked.Increment(ref Hits);
                     __result = entry.Result;
                     return false;
                 }
             }
         }
-
-        Interlocked.Increment(ref Misses);
 
         __state = new CacheState
         {
@@ -308,23 +297,5 @@ internal static class ContextTagCacheEngine
             CacheOrder.Clear();
             EntryCount = 0;
         }
-
-        Interlocked.Exchange(ref Hits, 0);
-        Interlocked.Exchange(ref Misses, 0);
-        Interlocked.Exchange(ref Bypasses, 0);
-    }
-
-    public static (long Hits, long Misses, int Entries) GetStatistics()
-    {
-        int entries;
-
-        lock (CacheLock)
-            entries = EntryCount;
-
-        return (
-            Interlocked.Read(ref Hits),
-            Interlocked.Read(ref Misses),
-            entries
-        );
     }
 }
