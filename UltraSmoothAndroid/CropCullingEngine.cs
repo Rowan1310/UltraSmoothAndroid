@@ -1,3 +1,4 @@
+
 using System;
 using System.Reflection;
 using HarmonyLib;
@@ -54,11 +55,6 @@ internal static class CropCullingEngine
                     typeof(CropCullingEngine),
                     nameof(DrawPrefix)
                 )
-            );
-
-            monitor.Log(
-                "Farm Crop culling installed.",
-                LogLevel.Info
             );
 
             return 1;
