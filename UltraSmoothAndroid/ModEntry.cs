@@ -44,11 +44,6 @@ public class ModEntry : Mod
         {
             ClearAllCaches();
             FarmCameraSmoothingEngine.Reset();
-
-            Monitor.Log(
-                "UltraSmooth caches cleared after save loaded.",
-                LogLevel.Trace
-            );
         };
 
         helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
@@ -59,16 +54,6 @@ public class ModEntry : Mod
 
         helper.Events.GameLoop.DayEnding += (_, _) =>
         {
-            var stats = ContextTagCacheEngine.GetStatistics();
-
-            Monitor.Log(
-                "ContextTagCache statistics: " +
-                $"Hits={stats.Hits}, " +
-                $"Misses={stats.Misses}, " +
-                $"Entries={stats.Entries}",
-                LogLevel.Info
-            );
-
             ContextTagCacheEngine.Clear();
         };
 
@@ -80,41 +65,10 @@ public class ModEntry : Mod
                 {
                     MachineDataCacheEngine.Clear();
                     MachineTimePassCacheEngine.Clear();
-
-                    Monitor.Log(
-                        "Machine caches cleared after Data/Machines invalidation.",
-                        LogLevel.Trace
-                    );
-
                     break;
                 }
             }
         };
-
-        Monitor.Log(
-            "UltraSmooth Android initialized. " +
-            $"ContextTagCache: {Config.EnableContextTagCache}. " +
-            "MachineDataCache: enabled. " +
-            "MachineTimePassCache: enabled. " +
-            $"FarmAnimalOffscreenCulling: {Config.EnableFarmAnimalOffscreenCulling}. " +
-            $"AnimalCullingMargin: {Config.FarmAnimalCullingMargin}px. " +
-            $"FarmBuildingOffscreenCulling: {Config.EnableFarmBuildingOffscreenCulling}. " +
-            $"BuildingCullingMargin: {Config.FarmBuildingCullingMargin}px. " +
-            $"FarmTerrainFeatureCulling: {Config.EnableFarmTerrainFeatureCulling}. " +
-            $"TerrainFeatureMargin: {Config.FarmTerrainFeatureCullingMargin}px. " +
-            $"FarmLargeClutterCulling: {Config.EnableFarmLargeClutterCulling}. " +
-            $"LargeClutterMargin: {Config.FarmLargeClutterCullingMargin}px. " +
-            $"FarmObjectCulling: {Config.EnableFarmObjectCulling}. " +
-            $"ObjectCullingMargin: {Config.FarmObjectCullingMargin}px. " +
-            $"FarmCropCulling: {Config.EnableFarmCropCulling}. " +
-            $"CropCullingMargin: {Config.FarmCropCullingMargin}px. " +
-            $"FarmAnimalSleepOptimization: {Config.EnableFarmAnimalUpdateOptimization}. " +
-            $"FarmCameraSmoothing: {Config.EnableFarmCameraSmoothing}. " +
-            $"FarmCameraSpeed: {Config.FarmCameraSmoothingSpeed}. " +
-            $"OtherMapsCameraSmoothing: {Config.EnableOtherMapsCameraSmoothing}. " +
-            $"OtherMapsCameraSpeed: {Config.OtherMapsCameraSmoothingSpeed}.",
-            LogLevel.Info
-        );
     }
 
     private void ApplyConfig()
@@ -178,13 +132,7 @@ public class ModEntry : Mod
                 );
 
             if (configMenu is null)
-            {
-                Monitor.Log(
-                    "GMCM not found. Configuration menu integration skipped.",
-                    LogLevel.Info
-                );
                 return;
-            }
 
             configMenu.Register(
                 mod: ModManifest,
@@ -325,6 +273,11 @@ public class ModEntry : Mod
             );
 
             // Farm Large Clutter Rendering
+            configMenu.AddSectionTitle(
+                ModManifest,
+                () => "Farm Large Clutter Rendering"
+            );
+
             configMenu.AddBoolOption(
                 ModManifest,
                 () => Config.EnableFarmLargeClutterCulling,
@@ -503,11 +456,6 @@ public class ModEntry : Mod
                 interval: 1f,
                 formatValue: value => value.ToString("0.0")
             );
-
-            Monitor.Log(
-                "GMCM integration registered successfully.",
-                LogLevel.Info
-            );
         }
         catch (Exception ex)
         {
@@ -522,21 +470,11 @@ public class ModEntry : Mod
     {
         Config = new ModConfig();
         ApplyConfig();
-
-        Monitor.Log(
-            "Configuration reset to default values.",
-            LogLevel.Info
-        );
     }
 
     private void SaveConfig()
     {
         Helper.WriteConfig(Config);
-
-        Monitor.Log(
-            "Configuration saved.",
-            LogLevel.Info
-        );
     }
 
     private static void ClearAllCaches()
@@ -593,11 +531,6 @@ public class ModEntry : Mod
                     nameof(ContextTagCacheEngine.Postfix)
                 )
             );
-
-            Monitor.Log(
-                "ContextTagCache patch installed.",
-                LogLevel.Info
-            );
         }
         catch (Exception ex)
         {
@@ -636,11 +569,6 @@ public class ModEntry : Mod
                     typeof(MachineDataCacheEngine),
                     nameof(MachineDataCacheEngine.Postfix)
                 )
-            );
-
-            Monitor.Log(
-                "MachineData lookup cache patch installed.",
-                LogLevel.Info
             );
         }
         catch (Exception ex)
@@ -681,11 +609,6 @@ public class ModEntry : Mod
                     nameof(MachineTimePassCacheEngine.Postfix)
                 )
             );
-
-            Monitor.Log(
-                "MachineTimePassCache patch installed.",
-                LogLevel.Info
-            );
         }
         catch (Exception ex)
         {
@@ -722,11 +645,6 @@ public class ModEntry : Mod
                     nameof(FarmRenderOptimizationEngine.FarmAnimalDrawPrefix)
                 )
             );
-
-            Monitor.Log(
-                "Farm animal off-screen culling installed.",
-                LogLevel.Info
-            );
         }
         catch (Exception ex)
         {
@@ -762,11 +680,6 @@ public class ModEntry : Mod
                     typeof(FarmBuildingRenderOptimizationEngine),
                     nameof(FarmBuildingRenderOptimizationEngine.BuildingDrawPrefix)
                 )
-            );
-
-            Monitor.Log(
-                "Farm building off-screen culling installed.",
-                LogLevel.Info
             );
         }
         catch (Exception ex)
@@ -860,13 +773,7 @@ public class ModEntry : Mod
     private void InstallFarmAnimalSleepPatch()
     {
         if (!Config.EnableFarmAnimalUpdateOptimization)
-        {
-            Monitor.Log(
-                "Farm animal sleep optimization is disabled.",
-                LogLevel.Info
-            );
             return;
-        }
 
         InstallAnimalPrefix(
             "updateWhenCurrentLocation",
@@ -977,11 +884,6 @@ public class ModEntry : Mod
                     prefixName
                 )
             );
-
-            Monitor.Log(
-                $"FarmAnimal.{methodName} optimization installed.",
-                LogLevel.Info
-            );
         }
         catch (Exception ex)
         {
@@ -1025,11 +927,6 @@ public class ModEntry : Mod
                     typeof(FarmCameraSmoothingEngine),
                     nameof(FarmCameraSmoothingEngine.Postfix)
                 )
-            );
-
-            Monitor.Log(
-                "Farm and other maps camera smoothing patch installed.",
-                LogLevel.Info
             );
         }
         catch (Exception ex)
